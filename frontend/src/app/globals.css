@@ -6,6 +6,8 @@
 @theme inline {
   --font-sans: var(--font-archivo), sans-serif;
 
+  --animate-appear-late: appear 0.2s 0.5s backwards;
+
   --color-brand-blue: var(--brand-blue);
   --color-brand-violet: var(--brand-violet);
   --color-background: var(--background);
@@ -20,6 +22,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-link: var(--link);
   --color-link-soft: var(--link-soft);
+  --color-navigation-foreground: var(--navigation-foreground);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
@@ -28,6 +31,71 @@
   --color-warning-soft: var(--warning-soft);
   --color-vacation: var(--vacation);
   --color-vacation-soft: var(--vacation-soft);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Recorte no canto superior direito de um painel colorido. O elemento fica dentro do painel. */
+@utility notch {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-bottom-left-radius: 38px;
+  background: var(--background);
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    background: radial-gradient(
+      circle at 0 100%,
+      transparent 25.5px,
+      var(--background) 26px
+    );
+  }
+
+  &::before {
+    top: 0;
+    left: -26px;
+  }
+
+  &::after {
+    top: 100%;
+    right: 0;
+  }
+}
+
+/* Liga um item do menu ao anterior, como se os dois fossem uma peça só. */
+@utility pill-joint {
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: -8px;
+    width: 16px;
+    height: 26px;
+    margin-top: -13px;
+    background:
+      radial-gradient(
+          ellipse 8px 8px at 50% 0,
+          transparent 96%,
+          var(--pill) 100%
+        )
+        top / 100% 50% no-repeat,
+      radial-gradient(
+          ellipse 8px 8px at 50% 100%,
+          transparent 96%,
+          var(--pill) 100%
+        )
+        bottom / 100% 50% no-repeat;
+  }
 }
 
 @layer base {

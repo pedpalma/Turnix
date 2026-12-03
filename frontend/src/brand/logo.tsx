@@ -1,5 +1,29 @@
 import { brand } from "@/brand";
 
+function SymbolPaths() {
+  return (
+    <>
+      <path
+        className="fill-brand-blue"
+        d="M43.4 370.6A239 239 0 0 1 420 82L532 194H420L364.1 137.9A160 160 0 0 0 102.6 311.4ZM756.6 429.4A239 239 0 0 1 380 718L238 578H347.8L435.9 662.1A160 160 0 0 0 697.4 488.6ZM240 224H548V305H440V485L360 534V305H240Z"
+      />
+      <path
+        className="fill-brand-violet"
+        d="M433 42A239 239 0 0 1 718 420L560 587V488L662.1 364.1A160 160 0 0 0 492.1 101.1ZM367 758A239 239 0 0 1 82 380L240 224V324.5L137.9 435.9A160 160 0 0 0 307.9 698.9ZM478 504H560V587H403ZM576 234L662 319L576 408ZM232 394V572L146 484Z"
+      />
+    </>
+  );
+}
+
+/** Só o símbolo, para acompanhar o nome escrito. */
+export function LogoSymbol({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 800 800" aria-hidden className={className}>
+      <SymbolPaths />
+    </svg>
+  );
+}
+
 /** Símbolo e nome. O nome usa a cor do texto, para servir aos dois temas. */
 export function Logo({ className }: { className?: string }) {
   return (
@@ -9,14 +33,7 @@ export function Logo({ className }: { className?: string }) {
       aria-label={brand.name}
       className={className}
     >
-      <path
-        className="fill-brand-blue"
-        d="M43.4 370.6A239 239 0 0 1 420 82L532 194H420L364.1 137.9A160 160 0 0 0 102.6 311.4ZM756.6 429.4A239 239 0 0 1 380 718L238 578H347.8L435.9 662.1A160 160 0 0 0 697.4 488.6ZM240 224H548V305H440V485L360 534V305H240Z"
-      />
-      <path
-        className="fill-brand-violet"
-        d="M433 42A239 239 0 0 1 718 420L560 587V488L662.1 364.1A160 160 0 0 0 492.1 101.1ZM367 758A239 239 0 0 1 82 380L240 224V324.5L137.9 435.9A160 160 0 0 0 307.9 698.9ZM478 504H560V587H403ZM576 234L662 319L576 408ZM232 394V572L146 484Z"
-      />
+      <SymbolPaths />
       <path
         fill="currentColor"
         fillRule="evenodd"

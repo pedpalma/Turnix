@@ -19,6 +19,10 @@
   --link: #1d4ed8;
   --link-soft: #dfeafe;
 
+  /* Menu: escuro no celular, onde fica sobre o conteúdo. */
+  --navigation: #111827;
+  --navigation-foreground: #c3c8d6;
+
   --success: #0a7350;
   --success-soft: #d3f4e6;
   --danger: #c02430;
@@ -43,6 +47,8 @@
   --primary-hover: #3470ee;
   --link: #93c5fd;
   --link-soft: #1e3a6b;
+
+  --navigation: #273347;
 
   --success: #6fe0b4;
   --success-soft: #173f33;

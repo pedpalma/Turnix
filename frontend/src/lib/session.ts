@@ -1,0 +1,113 @@
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+
+import { api, ApiError } from "@/lib/api";
+
+export type Account = {
+  username: string;
+  /** Nome na escala; nulo para admin, que não aparece nela. */
+  name: string | null;
+  role: "ADMIN" | "EMPLOYEE";
+  mustChangePassword: boolean;
+};
+
+export function displayName({ name, username }: Account) {
+  return name ?? username;
+}
+
+async function fetchAccount(signal: AbortSignal): Promise<Account | null> {
+  try {
+    return await api<Account>("/auth/me", { signal });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "UNAUTHENTICATED") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function discardAccountData(client: QueryClient) {
+  client.removeQueries({
+    predicate: ({ queryKey }) => queryKey[0] !== "session",
+  });
+}
+
+/** Conta da sessão atual, ou null para quem não entrou. O cookie só é legível pela API. */
+const sessionQuery = queryOptions({
+  queryKey: ["session"],
+  queryFn: async ({ client, signal }) => {
+    const previous = client.getQueryData<Account | null>(["session"]);
+    const account = await fetchAccount(signal);
+    // Outra aba pode ter trocado a conta, porque o cookie é o mesmo.
+    if (previous && previous.username !== account?.username) {
+      discardAccountData(client);
+    }
+    return account;
+  },
+  refetchOnWindowFocus: "always",
+});
+
+export function useSession() {
+  return useQuery(sessionQuery);
+}
+
+/** Troca a conta da sessão e descarta os dados carregados pela anterior. */
+async function replaceSession(client: QueryClient, account: Account | null) {
+  // Uma consulta iniciada antes responderia com a sessão antiga.
+  await client.cancelQueries();
+  discardAccountData(client);
+  client.setQueryData(sessionQuery.queryKey, account);
+}
+
+/** Qualquer resposta da API pode revelar que a sessão acabou ou que a senha foi recriada. */
+export function handleSessionError(client: QueryClient, error: Error) {
+  if (!(error instanceof ApiError)) {
+    return;
+  }
+  if (error.code === "UNAUTHENTICATED") {
+    void replaceSession(client, null);
+  } else if (error.code === "PASSWORD_CHANGE_REQUIRED") {
+    void client.invalidateQueries(sessionQuery);
+  }
+}
+
+export function useLogin() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (credentials: { username: string; password: string }) =>
+      api<Account>("/auth/login", { method: "POST", body: credentials }),
+    onSuccess: (account) => replaceSession(client, account),
+  });
+}
+
+export function useLogout() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api("/auth/logout", { method: "POST" }),
+    onSuccess: () => replaceSession(client, null),
+  });
+}
+
+export function useChangePassword() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (passwords: {
+      currentPassword?: string;
+      newPassword: string;
+    }) => api("/auth/password", { method: "PUT", body: passwords }),
+    onSuccess: async () => {
+      await client.cancelQueries(sessionQuery);
+      client.setQueryData(
+        sessionQuery.queryKey,
+        (account) => account && { ...account, mustChangePassword: false },
+      );
+    },
+    // A senha pode ter sido trocada sem a resposta chegar, ou em outra aba.
+    onError: () => void client.invalidateQueries(sessionQuery),
+  });
+}
