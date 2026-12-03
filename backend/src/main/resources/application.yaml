@@ -14,6 +14,20 @@ spring:
       ddl-auto: validate
     open-in-view: false
 
+server:
+  # Atrás do proxy, o IP do cliente vem do X-Forwarded-For, aceito só de endereços da rede interna.
+  forward-headers-strategy: native
+
+app:
+  origin: ${APP_ORIGIN:http://localhost:3000}
+  secure-cookie: ${SECURE_COOKIE:true}
+
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+
 management:
   endpoints:
     web:

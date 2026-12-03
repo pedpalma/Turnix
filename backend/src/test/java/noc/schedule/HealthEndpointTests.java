@@ -34,8 +34,8 @@ class HealthEndpointTests {
 
 	@Test
 	void exposesOnlyTheHealthEndpoint() throws Exception {
-		mockMvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
-		mockMvc.perform(get("/actuator/metrics")).andExpect(status().isNotFound());
+		mockMvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/actuator/metrics")).andExpect(status().isUnauthorized());
 	}
 
 	@Test

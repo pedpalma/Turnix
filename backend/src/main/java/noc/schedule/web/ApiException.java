@@ -1,0 +1,36 @@
+package noc.schedule.web;
+
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+
+/** Erro previsto, com mensagem pronta para a tela e um código para o cliente decidir o que fazer. */
+public class ApiException extends RuntimeException {
+
+	private final HttpStatus status;
+
+	private final String code;
+
+	private final Map<String, String> fieldErrors;
+
+	public ApiException(HttpStatus status, String code, String message) {
+		this(status, code, message, Map.of());
+	}
+
+	private ApiException(HttpStatus status, String code, String message, Map<String, String> fieldErrors) {
+		super(message);
+		this.status = status;
+		this.code = code;
+		this.fieldErrors = fieldErrors;
+	}
+
+	public static ApiException invalidField(String field, String message) {
+		return new ApiException(HttpStatus.BAD_REQUEST, ProblemDetails.VALIDATION_FAILED, message,
+				Map.of(field, message));
+	}
+
+	ProblemDetail toProblemDetail() {
+		return ProblemDetails.of(status, code, getMessage(), fieldErrors);
+	}
+
+}
