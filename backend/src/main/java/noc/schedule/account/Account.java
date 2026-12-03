@@ -52,13 +52,25 @@ public class Account {
 		return new Account(username, provisionalPasswordHash, Role.EMPLOYEE, employee);
 	}
 
+	public void rename(String username) {
+		this.username = username;
+	}
+
+	public void deactivate() {
+		this.active = false;
+	}
+
+	public void reactivate() {
+		this.active = true;
+	}
+
 	/** Senha escolhida pela própria pessoa. */
 	public void changePassword(String passwordHash) {
 		this.passwordHash = passwordHash;
 		this.mustChangePassword = false;
 	}
 
-	/** Senha sorteada pelo sistema, que a pessoa precisa trocar ao entrar. */
+	/** Senha criada por um admin, que a pessoa precisa trocar ao entrar. */
 	public void resetPassword(String provisionalPasswordHash) {
 		this.passwordHash = provisionalPasswordHash;
 		this.mustChangePassword = true;

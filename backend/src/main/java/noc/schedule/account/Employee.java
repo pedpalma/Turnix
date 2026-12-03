@@ -27,6 +27,19 @@ public class Employee {
 		this.startDate = startDate;
 	}
 
+	void rename(String name) {
+		this.name = name;
+	}
+
+	/** @param lastDay último dia em que a pessoa faz parte da equipe */
+	void leave(LocalDate lastDay) {
+		this.endDate = lastDay;
+	}
+
+	void comeBack() {
+		this.endDate = null;
+	}
+
 	public Long getId() {
 		return id;
 	}

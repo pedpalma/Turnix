@@ -44,8 +44,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ex.getFieldErrors().forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
 		return ResponseEntity.status(status)
 			.headers(headers)
-			.body(ProblemDetails.of(status, ProblemDetails.VALIDATION_FAILED, "Confira os campos destacados.",
-					errors));
+			.body(ProblemDetails.of(status, ProblemDetails.VALIDATION_FAILED, ProblemDetails.INVALID_FIELDS_MESSAGE, errors));
 	}
 
 	/** Os demais erros do Spring MVC, que viriam com texto em inglês. */

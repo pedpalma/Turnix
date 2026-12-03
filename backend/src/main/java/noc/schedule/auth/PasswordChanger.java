@@ -2,6 +2,7 @@ package noc.schedule.auth;
 
 import noc.schedule.account.Account;
 import noc.schedule.account.AccountRepository;
+import noc.schedule.account.PasswordPolicy;
 import noc.schedule.web.ApiException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
