@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const host = "127.0.0.1";
 const port = 3100;
+const apiPort = 3101;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,10 +22,22 @@ export default defineConfig({
       use: { ...devices["Pixel 7"], viewport: { width: 344, height: 740 } },
     },
   ],
-  webServer: {
-    command: "npm run build && npm start",
-    env: { ENABLE_CATALOG: "true", HOSTNAME: host, PORT: String(port) },
-    url: `http://${host}:${port}/healthz`,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: "node e2e/echo-server.mjs",
+      env: { PORT: String(apiPort) },
+      url: `http://${host}:${apiPort}`,
+    },
+    {
+      command: "npm run build && npm start",
+      env: {
+        API_URL: `http://${host}:${apiPort}`,
+        ENABLE_CATALOG: "true",
+        HOSTNAME: host,
+        PORT: String(port),
+      },
+      url: `http://${host}:${port}/healthz`,
+      timeout: 120_000,
+    },
+  ],
 });

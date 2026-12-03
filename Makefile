@@ -1,6 +1,6 @@
 DEV = docker compose -f compose.yaml -f compose.dev.yaml
 
-.PHONY: up down logs dev dev-db test test-api test-web admin-create admin-password
+.PHONY: up down logs dev dev-api dev-db test test-api test-web admin-create admin-password
 
 up:
 	docker compose up -d --build
@@ -13,6 +13,10 @@ logs:
 
 dev:
 	$(DEV) up -d --build
+
+dev-api:
+	$(DEV) stop escala-frontend
+	$(DEV) up -d --build escala-api
 
 dev-db:
 	$(DEV) up -d escala-postgres
