@@ -1,0 +1,9 @@
+# Usado só no desenvolvimento: abre as portas para a própria máquina.
+services:
+  escala-api:
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  escala-postgres:
+    ports:
+      - "127.0.0.1:5432:5432"

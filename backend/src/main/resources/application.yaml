@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: schedule-api
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:schedule}
+    username: ${DB_USER:schedule}
+    password: ${DB_PASSWORD}
+    hikari:
+      # Menor que o timeout da verificação de saúde, para ela responder mesmo com o banco fora do ar.
+      connection-timeout: 3000
+  jpa:
+    # As tabelas são criadas só pelo Flyway; o Hibernate apenas confere se batem com as entidades.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

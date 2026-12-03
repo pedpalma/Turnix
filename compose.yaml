@@ -1,0 +1,37 @@
+name: escala
+
+services:
+  escala-api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: escala-postgres
+      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    depends_on:
+      escala-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  escala-postgres:
+    image: postgres:17.12-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: schedule
+      POSTGRES_USER: schedule
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Pelo TCP: durante a criação do banco, o servidor temporário responde só pelo socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "schedule", "-d", "schedule"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
