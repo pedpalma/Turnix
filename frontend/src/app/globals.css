@@ -6,6 +6,8 @@
 @theme inline {
   --font-sans: var(--font-archivo), sans-serif;
 
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-violet: var(--brand-violet);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

@@ -1,19 +1,23 @@
 :root {
   color-scheme: light;
 
-  --background: #e8ebf1;
-  --foreground: #181b25;
-  --card: #ffffff;
-  --muted: #f3f5f9;
-  --muted-foreground: #5d6475;
-  --border: #e4e7ee;
-  --input: #858da0;
+  /* Cores exatas da marca, usadas só no logo: com texto branco, não têm contraste suficiente. */
+  --brand-blue: #3b82f6;
+  --brand-violet: #6366f1;
 
-  --primary: #1d3cf0;
-  --primary-hover: #1630c9;
+  --background: #e8ecf3;
+  --foreground: #111827;
+  --card: #ffffff;
+  --muted: #f2f5f9;
+  --muted-foreground: #576175;
+  --border: #e2e7ef;
+  --input: #7d899c;
+
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --primary-foreground: #ffffff;
-  --link: #1d3cf0;
-  --link-soft: #e5e9ff;
+  --link: #1d4ed8;
+  --link-soft: #dfeafe;
 
   --success: #0a7350;
   --success-soft: #d3f4e6;
@@ -28,17 +32,17 @@
 .dark {
   color-scheme: dark;
 
-  --background: #14161c;
-  --foreground: #f1f3f8;
-  --card: #1f222b;
-  --muted: #282c37;
-  --muted-foreground: #a3aabb;
-  --border: #313541;
+  --background: #111827;
+  --foreground: #f1f5f9;
+  --card: #1c2637;
+  --muted: #273347;
+  --muted-foreground: #a3b0c4;
+  --border: #334155;
 
-  --primary: #3552ff;
-  --primary-hover: #4a64ff;
-  --link: #a5b4ff;
-  --link-soft: #2b3463;
+  --primary: #2563eb;
+  --primary-hover: #3470ee;
+  --link: #93c5fd;
+  --link-soft: #1e3a6b;
 
   --success: #6fe0b4;
   --success-soft: #173f33;

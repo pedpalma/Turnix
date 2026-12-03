@@ -28,6 +28,14 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+test("a página inicial mostra o logo com o nome do sistema", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle("Turnix");
+  await expect(page.getByRole("img", { name: "Turnix" })).toBeVisible();
+});
+
 test("a página cabe na largura da tela", async ({ page }) => {
   await page.goto("/catalog");
   const overflow = await page.evaluate(
