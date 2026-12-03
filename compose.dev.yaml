@@ -1,6 +1,8 @@
 # Usado só no desenvolvimento: abre as portas para a própria máquina.
 services:
   escala-frontend:
+    environment:
+      API_URL: http://escala-api:8080
     ports:
       - "127.0.0.1:3000:3000"
 

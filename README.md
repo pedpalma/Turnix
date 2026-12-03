@@ -24,6 +24,7 @@ A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o 
 | Comando | Faz |
 | --- | --- |
 | `make dev` | Sobe tudo, com o site, a API e o banco acessíveis só em `127.0.0.1` |
+| `make dev-api` | Sobe a API e o banco e para o site, para rodá-lo com `npm run dev` |
 | `make dev-db` | Sobe só o banco, para rodar a API pela IDE com `DB_PASSWORD` definida |
 | `make up` | Sobe tudo sem abrir portas no host |
 | `make down` | Para tudo e mantém os dados |
@@ -47,11 +48,15 @@ A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o 
 Para desenvolver com recarga automática, com o Node 24:
 
 ```sh
+make dev-api
 cd frontend
 npm ci
 npm run dev
 ```
 
+Abra `http://localhost:3000`. Em outro endereço ou porta, a API recusa o login, por causa da origem.
+
+- **API:** o navegador chama sempre `/api`, no mesmo endereço do site. Na publicação, o proxy reverso leva esse caminho até a API. Sem ele, o próprio site repassa os pedidos para o endereço em `API_URL`, já definido no `make dev` e no `npm run dev`. Use `API_URL` só no desenvolvimento: o limite de tentativas de login depende do IP informado por um proxy reverso confiável.
 - **Identidade:** o nome, o logo e as cores ficam em `src/brand`. Os ícones do site são `icon.svg` e `apple-icon.png`, em `src/app`.
 - **Componentes:** com `npm run dev`, a página `/catalog` mostra todos, nos dois temas. Ela não existe na imagem do Docker.
 - **Testes:** usam o Chromium e o WebKit, o motor do Safari. Na primeira vez, instale os dois com `npx playwright install --with-deps chromium webkit`.

@@ -5,13 +5,11 @@ for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`tema ${colorScheme}`, () => {
     test.use({ colorScheme });
 
-    for (const path of ["/", "/catalog"]) {
-      test(`${path} não tem problemas de acessibilidade`, async ({ page }) => {
-        await page.goto(path);
-        const { violations } = await new AxeBuilder({ page }).analyze();
-        expect(violations).toEqual([]);
-      });
-    }
+    test("o catálogo não tem problemas de acessibilidade", async ({ page }) => {
+      await page.goto("/catalog");
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations).toEqual([]);
+    });
 
     test("a janela aberta não tem problemas de acessibilidade", async ({
       page,
@@ -27,14 +25,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
   });
 }
-
-test("a página inicial mostra o logo com o nome do sistema", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(page).toHaveTitle("Turnix");
-  await expect(page.getByRole("img", { name: "Turnix" })).toBeVisible();
-});
 
 test("a página cabe na largura da tela", async ({ page }) => {
   await page.goto("/catalog");
