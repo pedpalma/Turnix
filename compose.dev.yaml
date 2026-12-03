@@ -1,5 +1,9 @@
 # Usado só no desenvolvimento: abre as portas para a própria máquina.
 services:
+  escala-frontend:
+    ports:
+      - "127.0.0.1:3000:3000"
+
   escala-api:
     ports:
       - "127.0.0.1:8080:8080"
