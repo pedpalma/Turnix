@@ -8,6 +8,8 @@ final class ProblemDetails {
 
 	static final String VALIDATION_FAILED = "VALIDATION_FAILED";
 
+	static final String INVALID_FIELDS_MESSAGE = "Confira os campos destacados.";
+
 	private ProblemDetails() {
 	}
 

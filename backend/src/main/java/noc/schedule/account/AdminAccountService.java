@@ -23,10 +23,10 @@ public class AdminAccountService {
 
 	@Transactional
 	public String create(String rawUsername) {
+		accounts.lockAccountChanges();
 		String username = Usernames.normalize(rawUsername);
 		if (!Usernames.isValid(username)) {
-			throw new IllegalArgumentException(
-					"Usuário inválido. Use letras sem acento e números, separados por ponto, hífen ou sublinhado.");
+			throw new IllegalArgumentException("Usuário inválido. " + Usernames.INVALID_MESSAGE);
 		}
 		if (accounts.existsByUsername(username)) {
 			throw new IllegalArgumentException("Já existe uma conta com o usuário " + username + ".");
@@ -38,6 +38,7 @@ public class AdminAccountService {
 
 	@Transactional
 	public String resetPassword(String rawUsername) {
+		accounts.lockAccountChanges();
 		String username = Usernames.normalize(rawUsername);
 		Account account = accounts.findByUsername(username)
 			.flatMap(found -> accounts.findByIdForUpdate(found.getId()))

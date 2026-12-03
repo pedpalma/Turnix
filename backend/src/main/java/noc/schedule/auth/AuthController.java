@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import noc.schedule.account.PasswordPolicy;
 import noc.schedule.account.Role;
 import noc.schedule.account.Usernames;
 import noc.schedule.auth.SessionService.OpenedSession;
@@ -38,11 +39,11 @@ class AuthController {
 
 	@Operation(summary = "Entra e informa se é preciso trocar a senha")
 	@PostMapping("/login")
-	ResponseEntity<AccountResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+	ResponseEntity<CurrentAccountResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
 		OpenedSession session = authService.login(body.username(), body.password(), request.getRemoteAddr());
 		return ResponseEntity.ok()
 			.header(HttpHeaders.SET_COOKIE, sessionCookie.create(session.token()))
-			.body(AccountResponse.of(session.account()));
+			.body(CurrentAccountResponse.of(session.account()));
 	}
 
 	@Operation(summary = "Encerra a sessão atual")
@@ -54,8 +55,8 @@ class AuthController {
 
 	@Operation(summary = "Mostra a conta da sessão atual")
 	@GetMapping("/me")
-	AccountResponse me(@AuthenticationPrincipal CurrentAccount current) {
-		return AccountResponse.of(current);
+	CurrentAccountResponse me(@AuthenticationPrincipal CurrentAccount current) {
+		return CurrentAccountResponse.of(current);
 	}
 
 	@Operation(summary = "Troca a senha e encerra as outras sessões",
@@ -80,10 +81,10 @@ class AuthController {
 							message = "A senha é longa demais.") String newPassword) {
 	}
 
-	record AccountResponse(String username, String name, Role role, boolean mustChangePassword) {
+	record CurrentAccountResponse(String username, String name, Role role, boolean mustChangePassword) {
 
-		static AccountResponse of(CurrentAccount account) {
-			return new AccountResponse(account.username(), account.name(), account.role(),
+		static CurrentAccountResponse of(CurrentAccount account) {
+			return new CurrentAccountResponse(account.username(), account.name(), account.role(),
 					account.mustChangePassword());
 		}
 

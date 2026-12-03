@@ -29,6 +29,11 @@ public class ApiException extends RuntimeException {
 				Map.of(field, message));
 	}
 
+	public static ApiException invalidFields(Map<String, String> errors) {
+		return new ApiException(HttpStatus.BAD_REQUEST, ProblemDetails.VALIDATION_FAILED,
+				ProblemDetails.INVALID_FIELDS_MESSAGE, errors);
+	}
+
 	ProblemDetail toProblemDetail() {
 		return ProblemDetails.of(status, code, getMessage(), fieldErrors);
 	}

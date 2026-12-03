@@ -19,6 +19,10 @@ public class MutableClock extends Clock {
 		now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 	}
 
+	public void set(Instant instant) {
+		now = instant;
+	}
+
 	public void advance(Duration duration) {
 		now = now.plus(duration);
 	}
