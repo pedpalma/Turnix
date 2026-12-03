@@ -1,5 +1,5 @@
-/** Identidade do sistema. As cores ficam em theme.css, nesta mesma pasta. */
+/** Identidade do sistema. O logo e as cores ficam em logo.tsx e theme.css, nesta mesma pasta. */
 export const brand = {
-  name: "Escala NOC",
+  name: "Turnix",
   description: "Veja quando você trabalha e combine trocas com a equipe.",
 };

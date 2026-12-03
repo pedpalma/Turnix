@@ -1,6 +1,6 @@
-# Escala NOC
+# Turnix
 
-Sistema web para consultar e mudar a escala do NOC.
+Sistema web para consultar e organizar a escala de trabalho de uma equipe.
 
 ## Tecnologias
 
@@ -42,7 +42,7 @@ npm ci
 npm run dev
 ```
 
-- **Identidade:** o nome e as cores ficam em `src/brand`.
+- **Identidade:** o nome, o logo e as cores ficam em `src/brand`. Os ícones do site são `icon.svg` e `apple-icon.png`, em `src/app`.
 - **Componentes:** com `npm run dev`, a página `/catalog` mostra todos, nos dois temas. Ela não existe na imagem do Docker.
 - **Testes:** usam o Chromium e o WebKit, o motor do Safari. Na primeira vez, instale os dois com `npx playwright install --with-deps chromium webkit`.
 - **Antes de enviar:** `npm run format`, `npm run lint` e `npm run typecheck`.

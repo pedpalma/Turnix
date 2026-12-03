@@ -12,7 +12,7 @@
 	<artifactId>schedule-api</artifactId>
 	<version>0.1.0-SNAPSHOT</version>
 	<name>schedule-api</name>
-	<description>API da escala do NOC</description>
+	<description>API do Turnix</description>
 
 	<properties>
 		<java.version>21</java.version>
