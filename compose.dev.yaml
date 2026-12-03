@@ -5,6 +5,9 @@ services:
       - "127.0.0.1:3000:3000"
 
   escala-api:
+    environment:
+      SECURE_COOKIE: "false"
+      API_DOCS_ENABLED: "true"
     ports:
       - "127.0.0.1:8080:8080"
 
