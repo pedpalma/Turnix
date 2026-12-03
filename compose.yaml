@@ -16,6 +16,7 @@ services:
     restart: unless-stopped
     environment:
       DB_HOST: escala-postgres
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
     depends_on:
       escala-postgres:

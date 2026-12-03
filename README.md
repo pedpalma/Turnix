@@ -28,9 +28,19 @@ A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o 
 | `make up` | Sobe tudo sem abrir portas no host |
 | `make down` | Para tudo e mantém os dados |
 | `make logs` | Acompanha os logs |
+| `make admin-create username=admin` | Cria uma conta de admin e mostra a senha provisória |
+| `make admin-password username=admin` | Cria outra senha provisória para um admin e encerra as sessões dele |
 | `make test` | Roda todos os testes |
 | `make test-api` | Roda os testes da API; precisa do Java 21 e do Docker |
 | `make test-web` | Roda os testes da web; precisa do Node 24 |
+
+## Acesso
+
+- **Primeira conta:** com o banco no ar, crie um admin com `make admin-create`. A senha provisória aparece uma única vez e precisa ser trocada no primeiro acesso.
+- **Sessão:** fica em um cookie que só o navegador lê e termina depois de 30 dias sem uso.
+- **Origem:** a API só aceita escritas vindas do endereço em `APP_ORIGIN`. Na publicação, defina o endereço real do site.
+- **HTTPS:** o cookie exige HTTPS, menos com `make dev`.
+- **Documentação da API:** com `make dev`, em `http://localhost:8080/swagger-ui.html`. Serve para consulta: as escritas feitas por ela são recusadas, porque vêm de outra origem.
 
 ## Web
 
