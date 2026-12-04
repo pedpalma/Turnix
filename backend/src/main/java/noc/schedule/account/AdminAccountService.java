@@ -1,6 +1,11 @@
 package noc.schedule.account;
 
+import java.util.List;
 import noc.schedule.auth.SessionRepository;
+import noc.schedule.changelog.Change;
+import noc.schedule.changelog.ChangeAction;
+import noc.schedule.changelog.ChangeField;
+import noc.schedule.changelog.ChangeLog;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,11 +18,15 @@ public class AdminAccountService {
 
 	private final SessionRepository sessions;
 
+	private final ChangeLog changeLog;
+
 	private final PasswordEncoder passwordEncoder;
 
-	AdminAccountService(AccountRepository accounts, SessionRepository sessions, PasswordEncoder passwordEncoder) {
+	AdminAccountService(AccountRepository accounts, SessionRepository sessions, ChangeLog changeLog,
+			PasswordEncoder passwordEncoder) {
 		this.accounts = accounts;
 		this.sessions = sessions;
+		this.changeLog = changeLog;
 		this.passwordEncoder = passwordEncoder;
 	}
 
@@ -32,7 +41,9 @@ public class AdminAccountService {
 			throw new IllegalArgumentException("Já existe uma conta com o usuário " + username + ".");
 		}
 		String password = ProvisionalPasswords.generate();
-		accounts.save(Account.admin(username, passwordEncoder.encode(password)));
+		Account account = accounts.save(Account.admin(username, passwordEncoder.encode(password)));
+		changeLog.recordAccount(null, ChangeAction.ACCOUNT_CREATED, account.getId(),
+				List.of(Change.of(ChangeField.USERNAME, null, username)));
 		return password;
 	}
 
@@ -48,6 +59,7 @@ public class AdminAccountService {
 		String password = ProvisionalPasswords.generate();
 		account.resetPassword(passwordEncoder.encode(password));
 		sessions.deleteByAccountId(account.getId());
+		changeLog.recordAccount(null, ChangeAction.PASSWORD_RESET, account.getId(), List.of());
 		return password;
 	}
 

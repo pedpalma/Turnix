@@ -15,6 +15,9 @@ import noc.schedule.account.AccountRepository;
 import noc.schedule.account.Employee;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
+import noc.schedule.changelog.Change;
+import noc.schedule.changelog.ChangeAction;
+import noc.schedule.changelog.ChangeLog;
 import noc.schedule.schedule.ScheduleDays;
 import noc.schedule.web.ApiException;
 import org.springframework.http.HttpStatus;
@@ -34,14 +37,17 @@ public class OnCallService {
 
 	private final ChangeLock changeLock;
 
+	private final ChangeLog changeLog;
+
 	private final Clock clock;
 
 	OnCallService(OnCallTurnRepository turns, AccountRepository accounts, ScheduleDays scheduleDays,
-			ChangeLock changeLock, Clock clock) {
+			ChangeLock changeLock, ChangeLog changeLog, Clock clock) {
 		this.turns = turns;
 		this.accounts = accounts;
 		this.scheduleDays = scheduleDays;
 		this.changeLock = changeLock;
+		this.changeLog = changeLog;
 		this.clock = clock;
 	}
 
@@ -64,7 +70,7 @@ public class OnCallService {
 		if (new HashSet<>(employeeIds).size() < employeeIds.size()) {
 			throw ApiException.invalidField("employeeIds", "Cada pessoa entra uma vez só na ordem do plantão.");
 		}
-		if (!upcoming().stream().map(week -> week.employee().getId()).toList().equals(seenEmployeeIds)) {
+		if (!ids(upcoming().stream().map(Week::employee).toList()).equals(seenEmployeeIds)) {
 			throw new ApiException(HttpStatus.CONFLICT, "ROTATION_CHANGED",
 					"A ordem do plantão mudou enquanto a tela estava aberta. Confira e tente de novo.");
 		}
@@ -75,21 +81,28 @@ public class OnCallService {
 			throw new ApiException(HttpStatus.CONFLICT, "NOT_ON_TEAM",
 					"Alguém desta ordem não faz mais parte da equipe. Confira a lista e tente de novo.");
 		}
-		return describe(replace(employeeIds.stream().map(team::get).toList()));
+		changeLog.record(current.accountId(), ChangeAction.ROTATION_CHANGED,
+				replace(seenEmployeeIds, employeeIds.stream().map(team::get).toList()));
+		return rotation();
 	}
 
-	/** Tira da ordem quem sai da equipe. Os demais seguem na mesma sequência. */
+	/**
+	 * Tira da ordem quem sai da equipe. Os demais seguem na mesma sequência.
+	 *
+	 * @return o que mudou, para o histórico
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void remove(Employee employee) {
+	public List<Change> remove(Employee employee) {
 		List<Employee> order = new ArrayList<>(upcoming().stream().map(Week::employee).toList());
+		List<Long> oldOrder = ids(order);
 		if (!order.removeIf(other -> other.getId().equals(employee.getId()))) {
-			return;
+			return List.of();
 		}
 		if (order.isEmpty()) {
 			throw new ApiException(HttpStatus.CONFLICT, "LAST_ON_CALL",
 					"Esta é a única pessoa no plantão. Inclua outra antes.");
 		}
-		replace(order);
+		return replace(oldOrder, order);
 	}
 
 	/**
@@ -117,24 +130,33 @@ public class OnCallService {
 			.toList();
 	}
 
-	private List<Week> replace(List<Employee> order) {
+	private List<Change> replace(List<Long> oldOrder, List<Employee> order) {
 		turns.clear();
 		LocalDate monday = nextMonday();
-		List<Week> weeks = new ArrayList<>();
+		List<OnCallTurn> newTurns = new ArrayList<>();
 		for (Employee employee : order) {
-			weeks.add(new Week(employee, monday.plusWeeks(weeks.size())));
+			newTurns.add(new OnCallTurn(employee, monday.plusWeeks(newTurns.size())));
 		}
-		turns.saveAll(weeks.stream().map(week -> new OnCallTurn(week.employee(), week.monday())).toList());
-		scheduleDays.lastDay().ifPresent(lastDay -> updateSchedule(order, monday, lastDay));
-		return weeks;
+		turns.saveAll(newTurns);
+		List<Change> changes = new ArrayList<>();
+		changes.add(Change.rotation(oldOrder, ids(order)));
+		scheduleDays.lastDay().ifPresent(lastDay -> changes.addAll(updateSchedule(order, monday, lastDay)));
+		return changes;
 	}
 
-	private void updateSchedule(List<Employee> order, LocalDate firstMonday, LocalDate lastDay) {
+	private static List<Long> ids(List<Employee> order) {
+		return order.stream().map(Employee::getId).toList();
+	}
+
+	private List<Change> updateSchedule(List<Employee> order, LocalDate firstMonday, LocalDate lastDay) {
+		List<Change> changes = new ArrayList<>();
 		int week = 0;
 		for (LocalDate monday = firstMonday; !monday.isAfter(lastDay); monday = monday.plusWeeks(1)) {
-			scheduleDays.putOnCall(order.get(week % order.size()).getId(), monday, monday.plusDays(6));
+			changes.addAll(
+					scheduleDays.putOnCall(order.get(week % order.size()).getId(), monday, monday.plusDays(6)));
 			week++;
 		}
+		return changes;
 	}
 
 	private RotationResponse describe(List<Week> weeks) {
