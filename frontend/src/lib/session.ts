@@ -9,6 +9,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 
 export type Account = {
+  id: number;
   username: string;
   /** Nome na escala; nulo para admin, que não aparece nela. */
   name: string | null;
@@ -38,13 +39,13 @@ function discardAccountData(client: QueryClient) {
 }
 
 /** Conta da sessão atual, ou null para quem não entrou. O cookie só é legível pela API. */
-const sessionQuery = queryOptions({
+export const sessionQuery = queryOptions({
   queryKey: ["session"],
   queryFn: async ({ client, signal }) => {
     const previous = client.getQueryData<Account | null>(["session"]);
     const account = await fetchAccount(signal);
     // Outra aba pode ter trocado a conta, porque o cookie é o mesmo.
-    if (previous && previous.username !== account?.username) {
+    if (previous && previous.id !== account?.id) {
       discardAccountData(client);
     }
     return account;
@@ -64,14 +65,17 @@ async function replaceSession(client: QueryClient, account: Account | null) {
   client.setQueryData(sessionQuery.queryKey, account);
 }
 
-/** Qualquer resposta da API pode revelar que a sessão acabou ou que a senha foi recriada. */
+/** Qualquer resposta da API pode revelar que a sessão acabou, mudou de conta ou teve a senha recriada. */
 export function handleSessionError(client: QueryClient, error: Error) {
   if (!(error instanceof ApiError)) {
     return;
   }
   if (error.code === "UNAUTHENTICATED") {
     void replaceSession(client, null);
-  } else if (error.code === "PASSWORD_CHANGE_REQUIRED") {
+  } else if (
+    error.code === "PASSWORD_CHANGE_REQUIRED" ||
+    error.code === "FORBIDDEN"
+  ) {
     void client.invalidateQueries(sessionQuery);
   }
 }

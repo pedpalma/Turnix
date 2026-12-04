@@ -1,22 +1,34 @@
 "use client";
 
-import { House, type LucideIcon } from "lucide-react";
+import { House, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-type NavigationItem = { href: string; label: string; icon: LucideIcon };
+import { useAccount } from "@/components/session-gate";
 
-const items: NavigationItem[] = [{ href: "/", label: "Início", icon: House }];
+type NavigationItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  adminOnly?: boolean;
+};
+
+const items: NavigationItem[] = [
+  { href: "/", label: "Início", icon: House },
+  { href: "/admin", label: "Gerência", icon: Users, adminOnly: true },
+];
 
 /** Menu principal: no topo em telas largas, fixo embaixo no celular. */
 export function Navigation() {
   const pathname = usePathname();
+  const isAdmin = useAccount().role === "ADMIN";
+  const visibleItems = items.filter((item) => isAdmin || !item.adminOnly);
   return (
     <nav
       aria-label="Principal"
       className="isolate flex [--pill:var(--navigation)] max-md:fixed max-md:bottom-3.5 max-md:left-1/2 max-md:z-10 max-md:-translate-x-1/2 max-md:drop-shadow-lg md:[--pill:var(--card)]"
     >
-      {items.map(({ href, label, icon: Icon }) => (
+      {visibleItems.map(({ href, label, icon: Icon }) => (
         <Link
           key={href}
           href={href}
