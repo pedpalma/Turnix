@@ -12,6 +12,10 @@ import java.util.Optional;
 import noc.schedule.account.Role;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
+import noc.schedule.changelog.Change;
+import noc.schedule.changelog.ChangeAction;
+import noc.schedule.changelog.ChangeField;
+import noc.schedule.changelog.ChangeLog;
 import noc.schedule.oncall.OnCallService;
 import noc.schedule.schedule.MonthReader.Day;
 import noc.schedule.schedule.MonthReader.Person;
@@ -38,15 +42,18 @@ class MonthService {
 
 	private final ChangeLock changeLock;
 
+	private final ChangeLog changeLog;
+
 	private final Clock clock;
 
 	MonthService(ScheduleMonthRepository months, ScheduleDays days, MonthReader reader, OnCallService onCall,
-			ChangeLock changeLock, Clock clock) {
+			ChangeLock changeLock, ChangeLog changeLog, Clock clock) {
 		this.months = months;
 		this.days = days;
 		this.reader = reader;
 		this.onCall = onCall;
 		this.changeLock = changeLock;
+		this.changeLog = changeLog;
 		this.clock = clock;
 	}
 
@@ -87,6 +94,7 @@ class MonthService {
 		ScheduleMonth created = months.save(new ScheduleMonth(month));
 		days.create(month.atDay(1), month.atEndOfMonth());
 		fillOnCall(month);
+		recordStatus(current, ChangeAction.MONTH_CREATED, month, null, MonthStatus.DRAFT);
 		return MonthResponse.of(created);
 	}
 
@@ -107,7 +115,16 @@ class MonthService {
 					"Publique " + NAME.format(next.getMonth()) + " antes.");
 		}
 		month.publish(clock.instant());
+		// O histórico consulta no banco quais meses a equipe já vê, e este é um deles.
+		months.flush();
+		recordStatus(current, ChangeAction.MONTH_PUBLISHED, requested, MonthStatus.DRAFT, MonthStatus.PUBLISHED);
 		return MonthResponse.of(month);
+	}
+
+	private void recordStatus(CurrentAccount current, ChangeAction action, YearMonth month, MonthStatus from,
+			MonthStatus to) {
+		changeLog.record(current.accountId(), action, List.of(
+				Change.onDate(month.atDay(1), ChangeField.MONTH, from == null ? null : from.name(), to.name())));
 	}
 
 	private static ScheduleMonth find(List<ScheduleMonth> all, YearMonth requested) {

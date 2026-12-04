@@ -1,0 +1,30 @@
+package noc.schedule.changelog;
+
+public enum ChangeAction {
+
+	ACCOUNT_CREATED, ACCOUNT_UPDATED, ACCOUNT_DEACTIVATED, ACCOUNT_REACTIVATED, PASSWORD_RESET,
+
+	/** Efeito da criação ou da reativação de uma conta na escala publicada. */
+	EMPLOYEE_JOINED,
+
+	/** Efeito da desativação de uma conta na escala publicada. */
+	EMPLOYEE_LEFT,
+
+	ROTATION_CHANGED,
+
+	/** Efeito da mudança de ordem do plantão na escala publicada. */
+	ON_CALL_CHANGED,
+
+	HOLIDAY_ADDED, HOLIDAY_REMOVED, MONTH_CREATED, MONTH_PUBLISHED;
+
+	/** Como a ação aparece para a equipe, que não vê contas nem a ordem do plantão. */
+	ChangeAction forTeam() {
+		return switch (this) {
+			case ACCOUNT_CREATED, ACCOUNT_REACTIVATED -> EMPLOYEE_JOINED;
+			case ACCOUNT_DEACTIVATED -> EMPLOYEE_LEFT;
+			case ROTATION_CHANGED -> ON_CALL_CHANGED;
+			default -> this;
+		};
+	}
+
+}

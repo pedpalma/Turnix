@@ -1,8 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-const formatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Sao_Paulo",
-});
+import { dateOf } from "@/lib/dates";
 
 function subscribe(onChange: () => void) {
   const timer = setInterval(onChange, 60_000);
@@ -13,7 +11,7 @@ function subscribe(onChange: () => void) {
 export function useToday() {
   return useSyncExternalStore(
     subscribe,
-    () => formatter.format(new Date()),
+    () => dateOf(new Date()),
     () => null,
   );
 }

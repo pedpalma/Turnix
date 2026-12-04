@@ -2,6 +2,7 @@ package noc.schedule.account;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,6 +10,10 @@ import java.util.Map;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.auth.SessionRepository;
+import noc.schedule.changelog.Change;
+import noc.schedule.changelog.ChangeAction;
+import noc.schedule.changelog.ChangeField;
+import noc.schedule.changelog.ChangeLog;
 import noc.schedule.oncall.OnCallService;
 import noc.schedule.schedule.ScheduleDays;
 import noc.schedule.web.ApiException;
@@ -33,6 +38,8 @@ class AccountService {
 
 	private final ChangeLock changeLock;
 
+	private final ChangeLog changeLog;
+
 	private final OnCallService onCall;
 
 	private final ScheduleDays scheduleDays;
@@ -42,12 +49,13 @@ class AccountService {
 	private final Clock clock;
 
 	AccountService(AccountRepository accounts, EmployeeRepository employees, SessionRepository sessions,
-			ChangeLock changeLock, OnCallService onCall, ScheduleDays scheduleDays,
+			ChangeLock changeLock, ChangeLog changeLog, OnCallService onCall, ScheduleDays scheduleDays,
 			PasswordEncoder passwordEncoder, Clock clock) {
 		this.accounts = accounts;
 		this.employees = employees;
 		this.sessions = sessions;
 		this.changeLock = changeLock;
+		this.changeLog = changeLog;
 		this.onCall = onCall;
 		this.scheduleDays = scheduleDays;
 		this.passwordEncoder = passwordEncoder;
@@ -81,9 +89,21 @@ class AccountService {
 		failIfAny(errors);
 
 		String hash = passwordEncoder.encode(password);
-		Account account = role == Role.ADMIN ? Account.admin(username, hash)
-				: Account.employee(username, hash, join(new Employee(name, LocalDate.now(clock))));
-		return new AccountAccess(AccountResponse.of(accounts.save(account)), password);
+		List<Change> changes = new ArrayList<>();
+		changes.add(Change.of(ChangeField.USERNAME, null, username));
+		Account account;
+		if (role == Role.ADMIN) {
+			account = Account.admin(username, hash);
+		}
+		else {
+			Employee employee = new Employee(name, LocalDate.now(clock));
+			changes.add(Change.of(ChangeField.NAME, null, name));
+			changes.addAll(join(employee));
+			account = Account.employee(username, hash, employee);
+		}
+		accounts.save(account);
+		changeLog.recordAccount(current.accountId(), ChangeAction.ACCOUNT_CREATED, account.getId(), changes);
+		return new AccountAccess(AccountResponse.of(account), password);
 	}
 
 	@Transactional
@@ -98,9 +118,17 @@ class AccountService {
 		checkUsername(username, id, errors);
 		failIfAny(errors);
 
-		account.rename(username);
-		if (account.getRole() == Role.EMPLOYEE) {
+		List<Change> changes = new ArrayList<>();
+		if (!username.equals(account.getUsername())) {
+			changes.add(Change.of(ChangeField.USERNAME, account.getUsername(), username));
+			account.rename(username);
+		}
+		if (account.getRole() == Role.EMPLOYEE && !name.equals(account.getEmployee().getName())) {
+			changes.add(Change.of(ChangeField.NAME, account.getEmployee().getName(), name));
 			account.getEmployee().rename(name);
+		}
+		if (!changes.isEmpty()) {
+			changeLog.recordAccount(current.accountId(), ChangeAction.ACCOUNT_UPDATED, id, changes);
 		}
 		return AccountResponse.of(account);
 	}
@@ -122,6 +150,7 @@ class AccountService {
 
 		account.resetPassword(passwordEncoder.encode(password));
 		sessions.deleteByAccountId(id);
+		changeLog.recordAccount(current.accountId(), ChangeAction.PASSWORD_RESET, id, List.of());
 		return new AccountAccess(AccountResponse.of(account), password);
 	}
 
@@ -138,14 +167,16 @@ class AccountService {
 		if (!account.isActive()) {
 			return AccountResponse.of(account);
 		}
+		List<Change> changes = new ArrayList<>();
 		if (account.getRole() == Role.EMPLOYEE) {
 			LocalDate lastDay = LocalDate.now(clock);
-			scheduleDays.removeEmployee(account.getEmployee().getId(), lastDay);
-			onCall.remove(account.getEmployee());
+			changes.addAll(scheduleDays.removeEmployee(account.getEmployee().getId(), lastDay));
+			changes.addAll(onCall.remove(account.getEmployee()));
 			account.getEmployee().leave(lastDay);
 		}
 		account.deactivate();
 		sessions.deleteByAccountId(id);
+		changeLog.recordAccount(current.accountId(), ChangeAction.ACCOUNT_DEACTIVATED, id, changes);
 		return AccountResponse.of(account);
 	}
 
@@ -155,19 +186,20 @@ class AccountService {
 		Account account = findForChange(current, id);
 		if (!account.isActive()) {
 			account.reactivate();
+			List<Change> changes = List.of();
 			if (account.getRole() == Role.EMPLOYEE) {
 				account.getEmployee().comeBack();
-				join(account.getEmployee());
+				changes = join(account.getEmployee());
 			}
+			changeLog.recordAccount(current.accountId(), ChangeAction.ACCOUNT_REACTIVATED, id, changes);
 		}
 		return AccountResponse.of(account);
 	}
 
 	/** Coloca a pessoa nos meses já criados, a partir de hoje. */
-	private Employee join(Employee employee) {
-		Employee saved = employees.saveAndFlush(employee);
-		scheduleDays.fillMissing(LocalDate.now(clock));
-		return saved;
+	private List<Change> join(Employee employee) {
+		employees.saveAndFlush(employee);
+		return scheduleDays.fillMissing(LocalDate.now(clock));
 	}
 
 	private Account findForChange(CurrentAccount current, Long id) {

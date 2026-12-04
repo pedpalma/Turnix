@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,6 +13,10 @@ import java.util.Map;
 import java.util.stream.Stream;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
+import noc.schedule.changelog.Change;
+import noc.schedule.changelog.ChangeAction;
+import noc.schedule.changelog.ChangeField;
+import noc.schedule.changelog.ChangeLog;
 import noc.schedule.schedule.ScheduleDays;
 import noc.schedule.web.ApiException;
 import noc.schedule.web.DisplayNames;
@@ -37,14 +42,17 @@ class HolidayService {
 
 	private final ChangeLock changeLock;
 
+	private final ChangeLog changeLog;
+
 	private final Clock clock;
 
 	HolidayService(HolidayRepository holidays, HolidayCalendar calendar, ScheduleDays scheduleDays,
-			ChangeLock changeLock, Clock clock) {
+			ChangeLock changeLock, ChangeLog changeLog, Clock clock) {
 		this.holidays = holidays;
 		this.calendar = calendar;
 		this.scheduleDays = scheduleDays;
 		this.changeLock = changeLock;
+		this.changeLog = changeLog;
 		this.clock = clock;
 	}
 
@@ -86,7 +94,8 @@ class HolidayService {
 		if (!errors.isEmpty()) {
 			throw ApiException.invalidFields(errors);
 		}
-		scheduleDays.startHoliday(date);
+		record(current, ChangeAction.HOLIDAY_ADDED, Change.onDate(date, ChangeField.HOLIDAY, null, name),
+				scheduleDays.startHoliday(date));
 		return manual(holidays.save(new Holiday(date, name)), today);
 	}
 
@@ -105,8 +114,15 @@ class HolidayService {
 			throw new ApiException(HttpStatus.CONFLICT, "PAST_HOLIDAY",
 					"Só é possível remover feriados a partir de amanhã.");
 		}
-		scheduleDays.endHoliday(date);
+		record(current, ChangeAction.HOLIDAY_REMOVED,
+				Change.onDate(date, ChangeField.HOLIDAY, holiday.getName(), null), scheduleDays.endHoliday(date));
 		holidays.delete(holiday);
+	}
+
+	private void record(CurrentAccount current, ChangeAction action, Change holiday, List<Change> schedule) {
+		List<Change> changes = new ArrayList<>(schedule);
+		changes.add(holiday);
+		changeLog.record(current.accountId(), action, changes);
 	}
 
 	private String problemWith(LocalDate date, LocalDate today) {

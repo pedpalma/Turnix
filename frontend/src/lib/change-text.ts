@@ -1,0 +1,85 @@
+import type { ChangeEntry, ChangeItem } from "@/lib/change-log";
+import { dateOf, formatMonth, formatPeriod } from "@/lib/dates";
+import { joinNames } from "@/lib/schedule";
+
+const statusNames: Record<string, string> = {
+  WORK: "trabalho",
+  OFF: "folga",
+  VACATION: "férias",
+  ABSENCE: "ausência",
+};
+
+const actionTexts: Record<
+  ChangeEntry["action"],
+  (entry: ChangeEntry) => string
+> = {
+  ACCOUNT_CREATED: ({ target }) => `criou a conta de ${target}`,
+  ACCOUNT_UPDATED: ({ target }) => `mudou a conta de ${target}`,
+  ACCOUNT_DEACTIVATED: ({ target }) => `desativou a conta de ${target}`,
+  ACCOUNT_REACTIVATED: ({ target }) => `reativou a conta de ${target}`,
+  PASSWORD_RESET: ({ target }) => `criou outra senha provisória para ${target}`,
+  EMPLOYEE_JOINED: ({ items }) => `colocou ${peopleOf(items)} na escala`,
+  EMPLOYEE_LEFT: ({ items }) => `tirou ${peopleOf(items)} da escala`,
+  ROTATION_CHANGED: () => "mudou a ordem do plantão",
+  ON_CALL_CHANGED: () => "mudou o plantão",
+  HOLIDAY_ADDED: () => "adicionou um feriado",
+  HOLIDAY_REMOVED: () => "removeu um feriado",
+  MONTH_CREATED: ({ items }) => `criou o rascunho de ${monthOf(items)}`,
+  MONTH_PUBLISHED: ({ items }) => `publicou a escala de ${monthOf(items)}`,
+};
+
+/** O que foi feito, para vir depois do nome de quem fez. */
+export function describeAction(entry: ChangeEntry) {
+  return actionTexts[entry.action](entry);
+}
+
+function peopleOf(items: ChangeItem[]) {
+  return joinNames([...new Set(items.flatMap(({ person }) => person ?? []))]);
+}
+
+function monthOf(items: ChangeItem[]) {
+  return items
+    .map(({ firstDate }) => formatMonth(firstDate!.slice(0, 7)))
+    .join();
+}
+
+/** Uma linha para cada mudança, com o antes e o depois. Quem teve a mesma mudança nos mesmos dias divide a linha. */
+export function describeItems({ createdAt, items }: ChangeEntry) {
+  const year = dateOf(createdAt).slice(0, 4);
+  const groups = new Map<string, ChangeItem[]>();
+  for (const item of items) {
+    const key = JSON.stringify({ ...item, person: item.person !== null });
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.values()].flatMap((group) => {
+    const [item] = group;
+    const { field, firstDate, lastDate, oldValue, newValue } = item;
+    const period =
+      firstDate && lastDate ? formatPeriod(firstDate, lastDate, year) : "";
+    const people = peopleOf(group);
+    switch (field) {
+      case "MONTH":
+        return [];
+      case "USERNAME":
+        return `Usuário: ${transition(oldValue, newValue)}`;
+      case "NAME":
+        return `Nome: ${transition(oldValue, newValue)}`;
+      case "ROTATION":
+        return `Ordem do plantão: ${transition(oldValue, newValue)}`;
+      case "HOLIDAY":
+        return `${newValue ?? oldValue}, ${period}`;
+      case "JOINED":
+        return `${people}, ${period}: ${group.length > 1 ? "entraram" : "entrou"} na escala`;
+      case "LEFT":
+        return `${people}, ${period}: ${group.length > 1 ? "saíram" : "saiu"} da escala`;
+      case "STATUS":
+        return `${people}, ${period}: ${transition(statusNames[oldValue!], statusNames[newValue!])}`;
+      case "ON_CALL":
+        return `Plantão, ${period}: ${transition(oldValue ?? "ninguém", newValue ?? "ninguém")}`;
+    }
+  });
+}
+
+function transition(oldValue: string | null, newValue: string | null) {
+  return oldValue === null ? newValue : `de ${oldValue} para ${newValue}`;
+}
