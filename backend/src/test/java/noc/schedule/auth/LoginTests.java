@@ -21,6 +21,7 @@ class LoginTests extends AuthTestSupport {
 		createEmployee("ana.lima", "Ana");
 
 		login("ana.lima", PASSWORD).andExpect(status().isOk())
+			.andExpect(jsonPath("$.id").isNumber())
 			.andExpect(jsonPath("$.username").value("ana.lima"))
 			.andExpect(jsonPath("$.name").value("Ana"))
 			.andExpect(jsonPath("$.role").value("EMPLOYEE"))
