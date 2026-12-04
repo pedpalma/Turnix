@@ -10,6 +10,7 @@ import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.auth.SessionRepository;
 import noc.schedule.oncall.OnCallService;
+import noc.schedule.schedule.ScheduleDays;
 import noc.schedule.web.ApiException;
 import noc.schedule.web.DisplayNames;
 import org.springframework.http.HttpStatus;
@@ -34,17 +35,21 @@ class AccountService {
 
 	private final OnCallService onCall;
 
+	private final ScheduleDays scheduleDays;
+
 	private final PasswordEncoder passwordEncoder;
 
 	private final Clock clock;
 
 	AccountService(AccountRepository accounts, EmployeeRepository employees, SessionRepository sessions,
-			ChangeLock changeLock, OnCallService onCall, PasswordEncoder passwordEncoder, Clock clock) {
+			ChangeLock changeLock, OnCallService onCall, ScheduleDays scheduleDays,
+			PasswordEncoder passwordEncoder, Clock clock) {
 		this.accounts = accounts;
 		this.employees = employees;
 		this.sessions = sessions;
 		this.changeLock = changeLock;
 		this.onCall = onCall;
+		this.scheduleDays = scheduleDays;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
 	}
@@ -77,7 +82,7 @@ class AccountService {
 
 		String hash = passwordEncoder.encode(password);
 		Account account = role == Role.ADMIN ? Account.admin(username, hash)
-				: Account.employee(username, hash, employees.save(new Employee(name, LocalDate.now(clock))));
+				: Account.employee(username, hash, join(new Employee(name, LocalDate.now(clock))));
 		return new AccountAccess(AccountResponse.of(accounts.save(account)), password);
 	}
 
@@ -121,8 +126,8 @@ class AccountService {
 	}
 
 	/**
-	 * A pessoa deixa de entrar na hora e faz parte da equipe até o fim do dia. Sai também da ordem do plantão. Como ninguém desativa a própria
-	 * conta, sempre resta um admin ativo: o que fez o pedido.
+	 * A pessoa deixa de entrar na hora e faz parte da equipe até o fim do dia. Depois, sai da escala e da ordem do
+	 * plantão. Como ninguém desativa a própria conta, sempre resta um admin ativo: o que fez o pedido.
 	 */
 	@Transactional
 	public AccountResponse deactivate(CurrentAccount current, Long id) {
@@ -134,15 +139,17 @@ class AccountService {
 			return AccountResponse.of(account);
 		}
 		if (account.getRole() == Role.EMPLOYEE) {
+			LocalDate lastDay = LocalDate.now(clock);
+			scheduleDays.removeEmployee(account.getEmployee().getId(), lastDay);
 			onCall.remove(account.getEmployee());
-			account.getEmployee().leave(LocalDate.now(clock));
+			account.getEmployee().leave(lastDay);
 		}
 		account.deactivate();
 		sessions.deleteByAccountId(id);
 		return AccountResponse.of(account);
 	}
 
-	/** A conta volta com a mesma senha. */
+	/** A conta volta com a mesma senha, e a pessoa volta à escala a partir de hoje. */
 	@Transactional
 	public AccountResponse reactivate(CurrentAccount current, Long id) {
 		Account account = findForChange(current, id);
@@ -150,9 +157,17 @@ class AccountService {
 			account.reactivate();
 			if (account.getRole() == Role.EMPLOYEE) {
 				account.getEmployee().comeBack();
+				join(account.getEmployee());
 			}
 		}
 		return AccountResponse.of(account);
+	}
+
+	/** Coloca a pessoa nos meses já criados, a partir de hoje. */
+	private Employee join(Employee employee) {
+		Employee saved = employees.saveAndFlush(employee);
+		scheduleDays.fillMissing(LocalDate.now(clock));
+		return saved;
 	}
 
 	private Account findForChange(CurrentAccount current, Long id) {

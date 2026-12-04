@@ -15,6 +15,7 @@ import noc.schedule.account.AccountRepository;
 import noc.schedule.account.Employee;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
+import noc.schedule.schedule.ScheduleDays;
 import noc.schedule.web.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,13 +30,17 @@ public class OnCallService {
 
 	private final AccountRepository accounts;
 
+	private final ScheduleDays scheduleDays;
+
 	private final ChangeLock changeLock;
 
 	private final Clock clock;
 
-	OnCallService(OnCallTurnRepository turns, AccountRepository accounts, ChangeLock changeLock, Clock clock) {
+	OnCallService(OnCallTurnRepository turns, AccountRepository accounts, ScheduleDays scheduleDays,
+			ChangeLock changeLock, Clock clock) {
 		this.turns = turns;
 		this.accounts = accounts;
+		this.scheduleDays = scheduleDays;
 		this.changeLock = changeLock;
 		this.clock = clock;
 	}
@@ -87,6 +92,22 @@ public class OnCallService {
 		replace(order);
 	}
 
+	/**
+	 * Quem fica na semana que começa na segunda-feira informada, pela ordem atual. Antes da última mudança, é a mesma
+	 * sequência contada para trás.
+	 *
+	 * @return o funcionário, ou nulo se não há ninguém no plantão
+	 */
+	@Transactional(readOnly = true)
+	public Long employeeInWeek(LocalDate monday) {
+		List<OnCallTurn> all = turns.findAllWithEmployee();
+		return all.stream()
+			.filter(turn -> turn.nextWeekFrom(monday, all.size()).equals(monday))
+			.map(turn -> turn.getEmployee().getId())
+			.findFirst()
+			.orElse(null);
+	}
+
 	private List<Week> upcoming() {
 		List<OnCallTurn> all = turns.findAllWithEmployee();
 		LocalDate monday = nextMonday();
@@ -104,7 +125,16 @@ public class OnCallService {
 			weeks.add(new Week(employee, monday.plusWeeks(weeks.size())));
 		}
 		turns.saveAll(weeks.stream().map(week -> new OnCallTurn(week.employee(), week.monday())).toList());
+		scheduleDays.lastDay().ifPresent(lastDay -> updateSchedule(order, monday, lastDay));
 		return weeks;
+	}
+
+	private void updateSchedule(List<Employee> order, LocalDate firstMonday, LocalDate lastDay) {
+		int week = 0;
+		for (LocalDate monday = firstMonday; !monday.isAfter(lastDay); monday = monday.plusWeeks(1)) {
+			scheduleDays.putOnCall(order.get(week % order.size()).getId(), monday, monday.plusDays(6));
+			week++;
+		}
 	}
 
 	private RotationResponse describe(List<Week> weeks) {

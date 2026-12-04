@@ -336,7 +336,9 @@ class AccountManagementTests extends AuthTestSupport {
 				write(post(ACCOUNTS), "{\"role\": \"ADMIN\", \"username\": \"late.admin\"}"),
 				write(post(ACCOUNTS + "/" + adminId + "/deactivate"), ""),
 				write(put("/api/v1/on-call/rotation"), "{}"), write(post("/api/v1/holidays"), "{}"),
-				write(delete("/api/v1/holidays/2027-02-09"), ""));
+				write(delete("/api/v1/holidays/2027-02-09"), ""),
+				write(post("/api/v1/months"), "{\"month\": \"2027-01\"}"),
+				write(post("/api/v1/months/2027-01/publish"), ""));
 		try (var executor = Executors.newFixedThreadPool(writes.size())) {
 			var results = transaction.execute(status -> {
 				accounts.lockChanges();

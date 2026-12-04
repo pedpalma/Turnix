@@ -1,0 +1,138 @@
+package noc.schedule.schedule;
+
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import noc.schedule.account.Role;
+import noc.schedule.auth.ChangeLock;
+import noc.schedule.auth.CurrentAccount;
+import noc.schedule.oncall.OnCallService;
+import noc.schedule.web.ApiException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Meses da escala, criados e publicados em ordem. */
+@Service
+class MonthService {
+
+	private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("MMMM 'de' yyyy",
+			Locale.forLanguageTag("pt-BR"));
+
+	private final ScheduleMonthRepository months;
+
+	private final ScheduleDays days;
+
+	private final OnCallService onCall;
+
+	private final ChangeLock changeLock;
+
+	private final Clock clock;
+
+	MonthService(ScheduleMonthRepository months, ScheduleDays days, OnCallService onCall, ChangeLock changeLock,
+			Clock clock) {
+		this.months = months;
+		this.days = days;
+		this.onCall = onCall;
+		this.changeLock = changeLock;
+		this.clock = clock;
+	}
+
+	/** Para um funcionário, é como se os rascunhos não existissem. */
+	@Transactional(readOnly = true)
+	public MonthsResponse list(CurrentAccount current) {
+		List<ScheduleMonth> all = months.findAllByOrderByFirstDay();
+		if (current.role() == Role.ADMIN) {
+			return new MonthsResponse(all.stream().map(MonthResponse::of).toList(), creatable(all));
+		}
+		return new MonthsResponse(all.stream()
+			.filter(month -> month.getStatus() == MonthStatus.PUBLISHED)
+			.map(MonthResponse::of)
+			.toList(), List.of());
+	}
+
+	@Transactional
+	public MonthResponse create(CurrentAccount current, YearMonth month) {
+		changeLock.acquire(current);
+		if (month == null) {
+			throw ApiException.invalidField("month", "Escolha o mês.");
+		}
+		if (!creatable(months.findAllByOrderByFirstDay()).contains(month)) {
+			throw new ApiException(HttpStatus.CONFLICT, "MONTH_OUT_OF_ORDER",
+					"Os meses são criados em ordem. Confira a lista e tente de novo.");
+		}
+		ScheduleMonth created = months.save(new ScheduleMonth(month));
+		days.create(month.atDay(1), month.atEndOfMonth());
+		fillOnCall(month);
+		return MonthResponse.of(created);
+	}
+
+	@Transactional
+	public MonthResponse publish(CurrentAccount current, YearMonth requested) {
+		changeLock.acquire(current);
+		List<ScheduleMonth> all = months.findAllByOrderByFirstDay();
+		ScheduleMonth month = all.stream()
+			.filter(candidate -> candidate.getMonth().equals(requested))
+			.findFirst()
+			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Mês não encontrado."));
+		if (month.getStatus() == MonthStatus.PUBLISHED) {
+			return MonthResponse.of(month);
+		}
+		ScheduleMonth next = all.stream()
+			.filter(candidate -> candidate.getStatus() == MonthStatus.DRAFT)
+			.findFirst()
+			.orElseThrow();
+		if (next != month) {
+			throw new ApiException(HttpStatus.CONFLICT, "MONTH_OUT_OF_ORDER",
+					"Publique " + NAME.format(next.getMonth()) + " antes.");
+		}
+		month.publish(clock.instant());
+		return MonthResponse.of(month);
+	}
+
+	/** O primeiro pode ser o mês atual ou o próximo. Depois, só o seguinte ao último, até o fim do próximo ano. */
+	private List<YearMonth> creatable(List<ScheduleMonth> existing) {
+		YearMonth current = YearMonth.now(clock);
+		if (existing.isEmpty()) {
+			return List.of(current, current.plusMonths(1));
+		}
+		YearMonth next = existing.getLast().getMonth().plusMonths(1);
+		return next.getYear() > current.getYear() + 1 ? List.of() : List.of(next);
+	}
+
+	private void fillOnCall(YearMonth month) {
+		LocalDate monday = month.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+		for (; !monday.isAfter(month.atEndOfMonth()); monday = monday.plusWeeks(1)) {
+			Long employeeId = onCall.employeeInWeek(monday);
+			if (monday.isBefore(month.atDay(1))) {
+				// A semana continua como terminou no mês anterior, mesmo sem ninguém: a ordem pode ter mudado depois.
+				Optional<Optional<Long>> eve = days.onCallAt(month.atDay(1).minusDays(1));
+				if (eve.isPresent()) {
+					employeeId = eve.get().orElse(null);
+				}
+			}
+			LocalDate first = monday.isBefore(month.atDay(1)) ? month.atDay(1) : monday;
+			LocalDate sunday = monday.plusDays(6);
+			days.putOnCall(employeeId, first, sunday.isAfter(month.atEndOfMonth()) ? month.atEndOfMonth() : sunday);
+		}
+	}
+
+	/** @param creatable meses que um admin pode criar agora; vazio para funcionário */
+	record MonthsResponse(List<MonthResponse> months, List<YearMonth> creatable) {
+	}
+
+	record MonthResponse(YearMonth month, MonthStatus status) {
+
+		static MonthResponse of(ScheduleMonth month) {
+			return new MonthResponse(month.getMonth(), month.getStatus());
+		}
+
+	}
+
+}

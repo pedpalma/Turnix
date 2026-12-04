@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
+import noc.schedule.schedule.ScheduleDays;
 import noc.schedule.web.ApiException;
 import noc.schedule.web.DisplayNames;
 import org.springframework.http.HttpStatus;
@@ -30,12 +31,19 @@ class HolidayService {
 
 	private final HolidayRepository holidays;
 
+	private final HolidayCalendar calendar;
+
+	private final ScheduleDays scheduleDays;
+
 	private final ChangeLock changeLock;
 
 	private final Clock clock;
 
-	HolidayService(HolidayRepository holidays, ChangeLock changeLock, Clock clock) {
+	HolidayService(HolidayRepository holidays, HolidayCalendar calendar, ScheduleDays scheduleDays,
+			ChangeLock changeLock, Clock clock) {
 		this.holidays = holidays;
+		this.calendar = calendar;
+		this.scheduleDays = scheduleDays;
 		this.changeLock = changeLock;
 		this.clock = clock;
 	}
@@ -78,6 +86,7 @@ class HolidayService {
 		if (!errors.isEmpty()) {
 			throw ApiException.invalidFields(errors);
 		}
+		scheduleDays.startHoliday(date);
 		return manual(holidays.save(new Holiday(date, name)), today);
 	}
 
@@ -96,6 +105,7 @@ class HolidayService {
 			throw new ApiException(HttpStatus.CONFLICT, "PAST_HOLIDAY",
 					"Só é possível remover feriados a partir de amanhã.");
 		}
+		scheduleDays.endHoliday(date);
 		holidays.delete(holiday);
 	}
 
@@ -107,10 +117,7 @@ class HolidayService {
 		if (!date.isAfter(today) || date.getYear() > lastYear) {
 			return "Escolha uma data entre amanhã e o fim de " + lastYear + ".";
 		}
-		String existing = NationalHolidays.of(date.getYear()).get(date);
-		if (existing == null) {
-			existing = holidays.findById(date).map(Holiday::getName).orElse(null);
-		}
+		String existing = calendar.between(date, date).get(date);
 		return existing == null ? null : DAY.format(date) + " já é feriado: " + existing + ".";
 	}
 
