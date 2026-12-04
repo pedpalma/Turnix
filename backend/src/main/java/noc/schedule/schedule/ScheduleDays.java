@@ -255,7 +255,7 @@ public class ScheduleDays {
 		return jdbc.sql("select date from schedule_day order by date desc limit 1").query(LocalDate.class).optional();
 	}
 
-	private static boolean isWeekend(LocalDate date) {
+	static boolean isWeekend(LocalDate date) {
 		return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
 	}
 

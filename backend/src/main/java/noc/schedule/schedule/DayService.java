@@ -3,10 +3,16 @@ package noc.schedule.schedule;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
@@ -26,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 class DayService {
 
 	private static final int MAX_NOTE_LENGTH = 80;
+
+	private static final Set<AssignmentStatus> WORK_OR_OFF = EnumSet.of(AssignmentStatus.WORK, AssignmentStatus.OFF);
 
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy",
 			Locale.forLanguageTag("pt-BR"));
@@ -50,8 +58,7 @@ class DayService {
 		changeLock.acquire(current);
 		Day day = find(date);
 		if (!Objects.equals(request.version(), day.version())) {
-			throw new ApiException(HttpStatus.CONFLICT, "DAY_CHANGED",
-					"Este dia mudou enquanto a tela estava aberta. Confira como ele está agora e tente de novo.");
+			throw dayChanged("Este dia mudou enquanto a tela estava aberta. Confira como ele está agora e tente de novo.");
 		}
 		Map<Long, AssignmentStatus> statuses = statuses(day, request.assignments());
 		checkOnCall(day, request.onCallEmployeeId(), statuses);
@@ -61,6 +68,28 @@ class DayService {
 		statuses.forEach((employeeId, status) -> changes.addAll(days.setStatus(employeeId, List.of(date), status)));
 		changes.addAll(days.update(day, request.onCallEmployeeId(), note));
 		changeLog.record(current.accountId(), ChangeAction.DAY_CHANGED, changes);
+	}
+
+	/** Muda quem trabalha em vários fins de semana e feriados. Entram todas as mudanças, ou nenhuma. */
+	@Transactional
+	public void changeSpecialDays(CurrentAccount current, SpecialDaysChange request) {
+		changeLock.acquire(current);
+		Map<LocalDate, SpecialDayChange> requested = byDate(request.days());
+		Map<LocalDate, Day> existing = reader
+			.days(Collections.min(requested.keySet()), Collections.max(requested.keySet()))
+			.stream()
+			.collect(Collectors.toMap(Day::date, Function.identity()));
+		// Antes do resto: um dia que deixou de ser feriado, por exemplo, também é um dia que mudou.
+		if (requested.values()
+			.stream()
+			.anyMatch(change -> !Objects.equals(change.version(), existing.get(change.date()).version()))) {
+			throw dayChanged("A escala mudou enquanto a tela estava aberta. Confira como ela está agora e tente de novo.");
+		}
+
+		List<Change> changes = new ArrayList<>();
+		requested.forEach((date, change) -> workOrOff(existing.get(date), change.assignments())
+			.forEach((employeeId, status) -> changes.addAll(days.setStatus(employeeId, List.of(date), status))));
+		changeLog.record(current.accountId(), ChangeAction.SPECIAL_DAYS_CHANGED, changes);
 	}
 
 	/** Muda a situação de uma pessoa entre duas datas, inclusive nos fins de semana e feriados. */
@@ -86,6 +115,49 @@ class DayService {
 		}
 		changeLog.record(current.accountId(), request.status().action,
 				days.setStatus(request.employeeId(), dates, request.status().assignment));
+	}
+
+	private Map<LocalDate, SpecialDayChange> byDate(List<SpecialDayChange> requested) {
+		Map<LocalDate, SpecialDayChange> byDate = new TreeMap<>();
+		for (SpecialDayChange change : requested == null ? List.<SpecialDayChange>of() : requested) {
+			if (change == null || change.date() == null || byDate.put(change.date(), change) != null) {
+				throw ApiException.invalidField("days", "Informe cada dia uma vez, com a data.");
+			}
+		}
+		if (byDate.isEmpty()) {
+			throw ApiException.invalidField("days", "Informe os dias que mudam.");
+		}
+		if (!isCreated(Collections.min(byDate.keySet())) || !isCreated(Collections.max(byDate.keySet()))) {
+			throw ApiException.invalidField("days", "Escolha dias de meses já criados.");
+		}
+		return byDate;
+	}
+
+	/** As mudanças de um dia, se ele e as pessoas puderem mudar em lote. */
+	private static Map<Long, AssignmentStatus> workOrOff(Day day, List<Assignment> requested) {
+		if (day.holiday() == null && !ScheduleDays.isWeekend(day.date())) {
+			throw ApiException.invalidField("days", "Escolha só fins de semana e feriados.");
+		}
+		Set<Long> changeable = day.assignments()
+			.stream()
+			.filter(assignment -> WORK_OR_OFF.contains(assignment.status()))
+			.map(Assignment::employeeId)
+			.collect(Collectors.toSet());
+		Map<Long, AssignmentStatus> statuses = new HashMap<>();
+		for (Assignment assignment : requested == null ? List.<Assignment>of() : requested) {
+			// Quem sai do conjunto não pode aparecer de novo.
+			if (assignment == null || assignment.status() == null || !WORK_OR_OFF.contains(assignment.status())
+					|| !changeable.remove(assignment.employeeId())) {
+				throw ApiException.invalidField("days",
+						"Informe trabalho ou folga, uma vez para cada pessoa que não está de férias nem ausente.");
+			}
+			statuses.put(assignment.employeeId(), assignment.status());
+		}
+		return statuses;
+	}
+
+	private static ApiException dayChanged(String message) {
+		return new ApiException(HttpStatus.CONFLICT, "DAY_CHANGED", message);
 	}
 
 	/** A data vem do endereço e pode ser qualquer uma, até as que o banco não aceita. */
@@ -155,6 +227,17 @@ class DayService {
 	 * @param note vazia para remover
 	 */
 	record DayChange(Integer version, List<Assignment> assignments, Long onCallEmployeeId, String note) {
+	}
+
+	/** @param days só os que mudam, de qualquer mês já criado */
+	record SpecialDaysChange(List<SpecialDayChange> days) {
+	}
+
+	/**
+	 * @param version a que veio na consulta do dia
+	 * @param assignments só de quem muda, com trabalho ou folga
+	 */
+	record SpecialDayChange(LocalDate date, Integer version, List<Assignment> assignments) {
 	}
 
 	record PeriodChange(Long employeeId, PeriodStatus status, LocalDate firstDate, LocalDate lastDate) {
