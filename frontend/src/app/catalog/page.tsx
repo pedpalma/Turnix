@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Panel } from "@/components/ui/panel";
+import { Select } from "@/components/ui/select";
 
 export const metadata: Metadata = { title: "Componentes" };
 
@@ -70,6 +71,10 @@ export default function CatalogPage() {
             defaultValue="Ana"
             error="Já existe uma pessoa com este nome."
           />
+          <Select aria-label="Pessoa">
+            <option>Ana</option>
+            <option>Bia</option>
+          </Select>
           <ChoiceGroup
             legend="Tipo de conta"
             name="role"
