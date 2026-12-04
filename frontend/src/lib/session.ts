@@ -10,6 +10,8 @@ import { api, ApiError } from "@/lib/api";
 
 export type Account = {
   id: number;
+  /** Pessoa da escala; nulo para admin. */
+  employeeId: number | null;
   username: string;
   /** Nome na escala; nulo para admin, que não aparece nela. */
   name: string | null;
@@ -17,7 +19,10 @@ export type Account = {
   mustChangePassword: boolean;
 };
 
-export function displayName({ name, username }: Account) {
+export function displayName({
+  name,
+  username,
+}: Pick<Account, "name" | "username">) {
   return name ?? username;
 }
 

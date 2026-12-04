@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
@@ -10,6 +15,20 @@ export type Month = {
   status: "DRAFT" | "PUBLISHED";
 };
 
+export type AssignmentStatus = "WORK" | "OFF" | "VACATION" | "ABSENCE";
+
+export type Person = { employeeId: number; name: string };
+
+export type Day = {
+  date: string;
+  holiday: string | null;
+  onCallEmployeeId: number | null;
+  /** Só de quem faz parte da equipe no dia, na ordem de people. */
+  assignments: { employeeId: number; status: AssignmentStatus }[];
+};
+
+export type MonthDetails = Month & { people: Person[]; days: Day[] };
+
 type Months = {
   /** Em ordem. Funcionários só recebem os publicados. */
   months: Month[];
@@ -19,10 +38,22 @@ type Months = {
 
 const monthsKey = ["months"];
 
+/** Para mudanças que também alteram os meses já criados, como as de feriados e contas. */
+export function refreshMonths(client: QueryClient) {
+  return client.invalidateQueries({ queryKey: monthsKey });
+}
+
 export function useMonths() {
   return useQuery({
     queryKey: monthsKey,
     queryFn: ({ signal }) => api<Months>("/months", { signal }),
+  });
+}
+
+export function useMonth(month: string) {
+  return useQuery({
+    queryKey: [...monthsKey, month],
+    queryFn: ({ signal }) => api<MonthDetails>(`/months/${month}`, { signal }),
   });
 }
 
@@ -33,7 +64,7 @@ export function useCreateMonth() {
       api<Month>("/months", { method: "POST", body: { month } }),
     onSuccess: ({ month }) =>
       notify(`Rascunho de ${formatMonth(month)} criado.`),
-    onSettled: () => client.invalidateQueries({ queryKey: monthsKey }),
+    onSettled: () => refreshMonths(client),
   });
 }
 
@@ -44,6 +75,6 @@ export function usePublishMonth() {
       api<Month>(`/months/${month}/publish`, { method: "POST" }),
     onSuccess: ({ month }) =>
       notify(`Escala de ${formatMonth(month)} publicada.`),
-    onSettled: () => client.invalidateQueries({ queryKey: monthsKey }),
+    onSettled: () => refreshMonths(client),
   });
 }

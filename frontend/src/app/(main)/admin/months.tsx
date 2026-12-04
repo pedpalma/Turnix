@@ -1,22 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, type RefObject } from "react";
 
 import { Loading, LoadError } from "@/components/loading";
+import { PublishMonthDialog } from "@/components/publish-month-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { DialogForm } from "@/components/ui/dialog-form";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Panel } from "@/components/ui/panel";
 import { formatMonth } from "@/lib/dates";
 import { useFocusFallback } from "@/lib/focus-fallback";
-import {
-  useCreateMonth,
-  useMonths,
-  usePublishMonth,
-  type Month,
-} from "@/lib/months";
+import { useCreateMonth, useMonths, type Month } from "@/lib/months";
 
 export function Months() {
   const { data, errorUpdateCount, isFetching, refetch } = useMonths();
@@ -86,6 +81,12 @@ function MonthsEditor({ months, creatable, headingRef }: MonthsEditorProps) {
               ) : (
                 <Badge tone="success">Publicado</Badge>
               )}
+              <Link
+                href={`/schedule?month=${month}`}
+                className={buttonVariants({ variant: "link" })}
+              >
+                Ver<span className="sr-only"> {formatMonth(month)}</span>
+              </Link>
               {month === months[firstDraft]?.month && (
                 <Button
                   variant="link"
@@ -121,51 +122,15 @@ function MonthsEditor({ months, creatable, headingRef }: MonthsEditorProps) {
           ))}
         </div>
       )}
-      <Dialog
-        open={open}
-        onOpenChange={setOpen}
-        onOpenChangeComplete={(isOpen) => {
-          // Só depois da animação, para o conteúdo não sumir antes da janela.
-          if (!isOpen) {
-            setPublishing(null);
-          }
-        }}
-      >
-        {publishing && (
-          <DialogContent
-            title={`Publicar ${formatMonth(publishing)}?`}
-            // O botão que abriu some da lista com a publicação.
-            finalFocus={() =>
-              openerRef.current?.isConnected ? true : headingRef.current
-            }
-          >
-            <PublishForm
-              month={publishing}
-              onPublished={() => setOpen(false)}
-            />
-          </DialogContent>
-        )}
-      </Dialog>
+      {publishing && (
+        <PublishMonthDialog
+          month={publishing}
+          open={open}
+          onOpenChange={setOpen}
+          openerRef={openerRef}
+          fallbackRef={headingRef}
+        />
+      )}
     </div>
-  );
-}
-
-type PublishFormProps = { month: string; onPublished: () => void };
-
-function PublishForm({ month, onPublished }: PublishFormProps) {
-  const publish = usePublishMonth();
-  return (
-    <DialogForm
-      error={publish.error}
-      isPending={publish.isPending}
-      submitLabel="Publicar"
-      pendingLabel="Publicando…"
-      onSubmit={() => publish.mutate(month, { onSuccess: onPublished })}
-    >
-      <p className="text-muted-foreground">
-        A equipe passa a ver o mês, e ele não volta a ser rascunho. Mudanças
-        feitas depois aparecem na hora.
-      </p>
-    </DialogForm>
   );
 }

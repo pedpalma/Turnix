@@ -105,6 +105,18 @@ test.describe("meses", () => {
     ]);
   });
 
+  test("levam à escala de cada um", async ({ page, api }) => {
+    api.months = [{ month: "2027-01", status: "DRAFT" }];
+    await page.goto("/admin");
+    await page
+      .getByRole("link", { name: "Ver janeiro de 2027", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/schedule\?month=2027-01$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "janeiro de 2027" }),
+    ).toBeVisible();
+  });
+
   test("mostram os erros e a lista atual", async ({ page, api }) => {
     await page.goto("/admin");
     await expect(button(page, "Criar janeiro de 2027")).toBeVisible();
