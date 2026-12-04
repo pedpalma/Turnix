@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useState,
-  type ComponentProps,
-  type ReactNode,
-  type SubmitEvent,
-} from "react";
+import { useState, type ComponentProps } from "react";
 
 import { useAccount } from "@/components/session-gate";
 import { Button } from "@/components/ui/button";
@@ -16,8 +11,9 @@ import {
   DialogClose,
   DialogContent,
 } from "@/components/ui/dialog";
+import { DialogForm } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
-import { fieldErrors, FormError } from "@/components/ui/form-error";
+import { fieldErrors } from "@/components/ui/form-error";
 import {
   useCreateAccount,
   useDeactivateAccount,
@@ -127,52 +123,6 @@ function StepContent({ step, onStepChange, onClose }: StepContentProps) {
   }
 }
 
-type StepFormProps = {
-  error: Error | null;
-  /** Campos do formulário, que já mostram a própria mensagem. */
-  fields?: string[];
-  isPending: boolean;
-  submitLabel: string;
-  pendingLabel: string;
-  /** Foca a saída segura quando a etapa substitui outra, na mesma janela. */
-  focusCancel?: boolean;
-  onSubmit: (data: FormData) => void;
-  children: ReactNode;
-};
-
-function StepForm({
-  error,
-  fields,
-  isPending,
-  submitLabel,
-  pendingLabel,
-  focusCancel,
-  onSubmit,
-  children,
-}: StepFormProps) {
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!isPending) {
-      onSubmit(new FormData(event.currentTarget));
-    }
-  }
-
-  return (
-    <form noValidate onSubmit={handleSubmit} className="mt-5">
-      <div className="grid gap-4">{children}</div>
-      <FormError error={error} fields={fields} />
-      <DialogActions>
-        <DialogClose
-          render={<Button variant="secondary" autoFocus={focusCancel} />}
-        >
-          Cancelar
-        </DialogClose>
-        <Button type="submit">{isPending ? pendingLabel : submitLabel}</Button>
-      </DialogActions>
-    </form>
-  );
-}
-
 const usernameProps = {
   label: "Usuário",
   name: "username",
@@ -213,7 +163,7 @@ function CreateForm({
     typedUsername ?? (isEmployee ? suggestUsername(name, surname) : "");
 
   return (
-    <StepForm
+    <DialogForm
       error={create.error}
       fields={[
         ...(isEmployee ? ["name"] : []),
@@ -238,7 +188,7 @@ function CreateForm({
       <ChoiceGroup
         legend="Tipo de conta"
         name="role"
-        defaultValue={role}
+        value={role}
         options={[
           { value: "EMPLOYEE", label: "Funcionário" },
           { value: "ADMIN", label: "Administrador" },
@@ -284,7 +234,7 @@ function CreateForm({
         error={fields.username}
       />
       <ProvisionalPasswordField error={fields.provisionalPassword} />
-    </StepForm>
+    </DialogForm>
   );
 }
 
@@ -371,7 +321,7 @@ function EditForm({
   const isEmployee = account.role === "EMPLOYEE";
 
   return (
-    <StepForm
+    <DialogForm
       error={update.error}
       fields={[...(isEmployee ? ["name"] : []), "username"]}
       isPending={update.isPending}
@@ -419,7 +369,7 @@ function EditForm({
           Desativar conta
         </Button>
       )}
-    </StepForm>
+    </DialogForm>
   );
 }
 
@@ -432,7 +382,7 @@ function ResetForm({
 }) {
   const reset = useResetPassword(account);
   return (
-    <StepForm
+    <DialogForm
       error={reset.error}
       fields={["provisionalPassword"]}
       isPending={reset.isPending}
@@ -450,7 +400,7 @@ function ResetForm({
       <p className="text-muted-foreground">
         A senha atual deixa de funcionar, e a conta sai de todos os aparelhos.
       </p>
-    </StepForm>
+    </DialogForm>
   );
 }
 
@@ -463,7 +413,7 @@ function DeactivateForm({
 }) {
   const deactivate = useDeactivateAccount(account);
   return (
-    <StepForm
+    <DialogForm
       error={deactivate.error}
       isPending={deactivate.isPending}
       submitLabel="Desativar"
@@ -475,10 +425,10 @@ function DeactivateForm({
     >
       <p className="text-muted-foreground">
         {account.role === "EMPLOYEE"
-          ? "A pessoa deixa de entrar agora e sai da escala a partir de amanhã. Os dias que já passaram continuam no histórico."
+          ? "A pessoa deixa de entrar agora e sai da escala a partir de amanhã e da ordem do plantão. Os dias que já passaram continuam no histórico."
           : "Esta conta deixa de entrar agora."}{" "}
         Você pode reativar depois.
       </p>
-    </StepForm>
+    </DialogForm>
   );
 }

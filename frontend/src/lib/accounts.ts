@@ -8,6 +8,7 @@ import {
 
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { onCallQuery } from "@/lib/on-call";
 import { sessionQuery, type Account } from "@/lib/session";
 
 /** Conta vista por um admin. */
@@ -42,10 +43,16 @@ export function useIsChangingAccount() {
   return useIsMutating({ mutationKey: changeKey }) > 0;
 }
 
-/** Recarrega a lista mesmo com erro: a mudança pode ter sido feita sem a resposta chegar. */
+/**
+ * Recarrega a lista mesmo com erro: a mudança pode ter sido feita sem a resposta chegar.
+ * O plantão também depende das contas.
+ */
 function useRefreshAccounts() {
   const client = useQueryClient();
-  return () => client.invalidateQueries(accountsQuery);
+  return () => {
+    void client.invalidateQueries(onCallQuery);
+    return client.invalidateQueries(accountsQuery);
+  };
 }
 
 export function useCreateAccount() {
