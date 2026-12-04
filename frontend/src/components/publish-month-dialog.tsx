@@ -4,8 +4,11 @@ import type { RefObject } from "react";
 
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DialogForm } from "@/components/ui/dialog-form";
+import { Warnings } from "@/components/ui/warnings";
 import { formatMonth } from "@/lib/dates";
-import { usePublishMonth } from "@/lib/months";
+import { useMonth, usePublishMonth } from "@/lib/months";
+import { nameFinder } from "@/lib/schedule";
+import { describeEmpty, describeOnCallAway, emptyDates } from "@/lib/warnings";
 
 type PublishMonthDialogProps = {
   month: string;
@@ -43,6 +46,7 @@ type PublishFormProps = { month: string; onPublished: () => void };
 
 function PublishForm({ month, onPublished }: PublishFormProps) {
   const publish = usePublishMonth();
+  const { data, isError } = useMonth(month);
   return (
     <DialogForm
       error={publish.error}
@@ -55,6 +59,17 @@ function PublishForm({ month, onPublished }: PublishFormProps) {
         A equipe passa a ver o mês, e ele não volta a ser rascunho. Mudanças
         feitas depois aparecem na hora.
       </p>
+      <Warnings
+        check={data ? "done" : isError ? "failed" : "pending"}
+        messages={
+          data
+            ? [
+                ...describeEmpty(emptyDates(data.days)),
+                ...describeOnCallAway(data.days, nameFinder(data, null)),
+              ]
+            : []
+        }
+      />
     </DialogForm>
   );
 }
