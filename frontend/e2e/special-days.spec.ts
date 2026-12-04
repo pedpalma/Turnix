@@ -366,8 +366,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     api.versions["2026-12-26"] = 3;
     await button(page, "Salvar").click();
     await expect(page.getByText("mudou na escala")).toBeVisible();
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations).toEqual([]);
+    for (const name of ["Descartar", "Salvar"]) {
+      await button(page, name).hover();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations).toEqual([]);
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
