@@ -74,6 +74,8 @@ export class FakeApi {
       removable: false,
     },
   ];
+  months: { month: string; status: "DRAFT" | "PUBLISHED" }[] = [];
+  creatable = ["2026-12", "2027-01"];
   readonly writes: { path: string; body: Body | null }[] = [];
 
   async install(page: Page) {
@@ -104,7 +106,7 @@ export class FakeApi {
       await route.fulfill({ status: 204 });
     } else if (path === "/auth/password") {
       await this.changePassword(route, this.account, body ?? {});
-    } else if (/^\/(accounts|on-call|holidays)/.test(path)) {
+    } else if (/^\/(accounts|on-call|holidays|months)/.test(path)) {
       await this.manage(route, this.account, path, body ?? {});
     } else {
       await problem(route, 404, "NOT_FOUND", "Não encontrado.");
@@ -132,6 +134,8 @@ export class FakeApi {
     }
     if (path.startsWith("/on-call")) {
       await this.manageOnCall(route, body);
+    } else if (path.startsWith("/months")) {
+      await this.manageMonths(route, path, body);
     } else if (path.startsWith("/holidays")) {
       await this.manageHolidays(route, path, body);
     } else {
@@ -172,6 +176,37 @@ export class FakeApi {
           .map(({ id, name }) => ({ employeeId: id, name })),
       },
     });
+  }
+
+  private async manageMonths(route: Route, path: string, body: Body) {
+    const [, , id] = path.split("/");
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        json: { months: this.months, creatable: this.creatable },
+      });
+    } else if (id) {
+      const month = this.months.find((item) => item.month === id);
+      if (!month) {
+        await problem(route, 404, "NOT_FOUND", "Mês não encontrado.");
+        return;
+      }
+      month.status = "PUBLISHED";
+      await route.fulfill({ json: month });
+    } else if (!this.creatable.includes(body.month ?? "")) {
+      await problem(
+        route,
+        409,
+        "MONTH_OUT_OF_ORDER",
+        "Os meses são criados em ordem. Confira a lista e tente de novo.",
+      );
+    } else {
+      const created = { month: body.month!, status: "DRAFT" as const };
+      this.months.push(created);
+      const next = new Date(`${created.month}-01T00:00:00Z`);
+      next.setUTCMonth(next.getUTCMonth() + 1);
+      this.creatable = [next.toISOString().slice(0, 7)];
+      await route.fulfill({ status: 201, json: created });
+    }
   }
 
   private async manageHolidays(route: Route, path: string, body: Body) {

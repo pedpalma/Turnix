@@ -193,6 +193,7 @@ function AddForm({ today, onAdded }: AddFormProps) {
         label="Data"
         name="date"
         type="date"
+        hint="Em dia de semana, quem trabalharia passa a ter folga."
         min={nextDay(today)}
         max={`${Number(today.slice(0, 4)) + 1}-12-31`}
         error={fields.date}
