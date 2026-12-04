@@ -15,7 +15,12 @@ public enum ChangeAction {
 	/** Efeito da mudança de ordem do plantão na escala publicada. */
 	ON_CALL_CHANGED,
 
-	HOLIDAY_ADDED, HOLIDAY_REMOVED, MONTH_CREATED, MONTH_PUBLISHED;
+	HOLIDAY_ADDED, HOLIDAY_REMOVED, MONTH_CREATED, MONTH_PUBLISHED,
+
+	DAY_CHANGED, VACATION_ADDED, ABSENCE_ADDED,
+
+	/** Volta de uma pessoa ao padrão entre duas datas. */
+	STANDARD_RESTORED;
 
 	/** Como a ação aparece para a equipe, que não vê contas nem a ordem do plantão. */
 	ChangeAction forTeam() {

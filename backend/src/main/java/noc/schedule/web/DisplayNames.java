@@ -32,7 +32,11 @@ public final class DisplayNames {
 		if (name.length() > MAX_LENGTH) {
 			return "O nome é longo demais.";
 		}
-		return INVISIBLE.matcher(name).find() ? "O nome tem caracteres que não podem ser usados." : null;
+		return hasInvisible(name) ? "O nome tem caracteres que não podem ser usados." : null;
+	}
+
+	public static boolean hasInvisible(String text) {
+		return INVISIBLE.matcher(text).find();
 	}
 
 }
