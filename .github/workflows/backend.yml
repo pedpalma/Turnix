@@ -22,6 +22,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Maven
+        run: .mvn/download-maven.sh
       - name: Testes
         run: ./mvnw -B verify
       - name: Imagem Docker
