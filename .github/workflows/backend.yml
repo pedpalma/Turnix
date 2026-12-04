@@ -22,9 +22,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Maven
-        run: .mvn/download-maven.sh
       - name: Testes
         run: ./mvnw -B verify
       - name: Imagem Docker
-        run: docker build .
+        # Com o que os testes já baixaram: o repositório do Maven às vezes recusa as máquinas do GitHub.
+        run: docker build --build-context m2="$HOME/.m2" .
