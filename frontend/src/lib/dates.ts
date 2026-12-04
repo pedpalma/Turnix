@@ -17,6 +17,9 @@ export function formatMonth(month: string) {
 
 const monthAndYear = formatter({ month: "long", year: "numeric" });
 
+/** "janeiro" */
+export const formatMonthName = formatter({ month: "long" });
+
 /** "quinta-feira" */
 export const formatWeekday = formatter({ weekday: "long" });
 

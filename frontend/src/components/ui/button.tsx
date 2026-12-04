@@ -2,7 +2,8 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-const buttonVariants = cva(
+/** Também para links com a aparência de um botão. */
+export const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-colors data-disabled:opacity-40",
   {
     variants: {

@@ -1,6 +1,6 @@
 "use client";
 
-import { House, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, House, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -15,6 +15,7 @@ type NavigationItem = {
 
 const items: NavigationItem[] = [
   { href: "/", label: "Início", icon: House },
+  { href: "/schedule", label: "Escala", icon: CalendarDays },
   { href: "/admin", label: "Gerência", icon: Users, adminOnly: true },
 ];
 

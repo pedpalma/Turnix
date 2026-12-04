@@ -7,6 +7,7 @@ import {
 
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { refreshMonths } from "@/lib/months";
 
 type Person = { employeeId: number; name: string };
 
@@ -47,5 +48,6 @@ export function useChangeOnCallRotation() {
       notify("Ordem do plantão salva.");
     },
     onError: () => client.invalidateQueries(onCallQuery),
+    onSettled: () => void refreshMonths(client),
   });
 }

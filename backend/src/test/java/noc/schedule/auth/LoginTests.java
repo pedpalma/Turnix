@@ -22,6 +22,7 @@ class LoginTests extends AuthTestSupport {
 
 		login("ana.lima", PASSWORD).andExpect(status().isOk())
 			.andExpect(jsonPath("$.id").isNumber())
+			.andExpect(jsonPath("$.employeeId").isNumber())
 			.andExpect(jsonPath("$.username").value("ana.lima"))
 			.andExpect(jsonPath("$.name").value("Ana"))
 			.andExpect(jsonPath("$.role").value("EMPLOYEE"))
@@ -34,7 +35,8 @@ class LoginTests extends AuthTestSupport {
 	void ignoresCaseAndSpacesAroundTheUsername() throws Exception {
 		createAdmin("admin");
 
-		login(" Admin ", PASSWORD).andExpect(status().isOk()).andExpect(jsonPath("$.name").isEmpty());
+		login(" Admin ", PASSWORD).andExpect(status().isOk()).andExpect(jsonPath("$.name").isEmpty())
+			.andExpect(jsonPath("$.employeeId").isEmpty());
 	}
 
 	@Test

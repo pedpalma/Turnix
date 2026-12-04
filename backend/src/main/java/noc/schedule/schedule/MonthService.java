@@ -13,9 +13,12 @@ import noc.schedule.account.Role;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.oncall.OnCallService;
+import noc.schedule.schedule.MonthReader.Day;
+import noc.schedule.schedule.MonthReader.Person;
 import noc.schedule.web.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Meses da escala, criados e publicados em ordem. */
@@ -29,16 +32,19 @@ class MonthService {
 
 	private final ScheduleDays days;
 
+	private final MonthReader reader;
+
 	private final OnCallService onCall;
 
 	private final ChangeLock changeLock;
 
 	private final Clock clock;
 
-	MonthService(ScheduleMonthRepository months, ScheduleDays days, OnCallService onCall, ChangeLock changeLock,
-			Clock clock) {
+	MonthService(ScheduleMonthRepository months, ScheduleDays days, MonthReader reader, OnCallService onCall,
+			ChangeLock changeLock, Clock clock) {
 		this.months = months;
 		this.days = days;
+		this.reader = reader;
 		this.onCall = onCall;
 		this.changeLock = changeLock;
 		this.clock = clock;
@@ -55,6 +61,17 @@ class MonthService {
 			.filter(month -> month.getStatus() == MonthStatus.PUBLISHED)
 			.map(MonthResponse::of)
 			.toList(), List.of());
+	}
+
+	/** Para um funcionário, um rascunho responde como um mês que não existe. */
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	public MonthDetailsResponse find(CurrentAccount current, YearMonth requested) {
+		ScheduleMonth month = find(months.findAllByOrderByFirstDay(), requested);
+		if (month.getStatus() == MonthStatus.DRAFT && current.role() != Role.ADMIN) {
+			throw notFound();
+		}
+		return new MonthDetailsResponse(requested, month.getStatus(), reader.people(requested),
+				reader.days(requested));
 	}
 
 	@Transactional
@@ -77,10 +94,7 @@ class MonthService {
 	public MonthResponse publish(CurrentAccount current, YearMonth requested) {
 		changeLock.acquire(current);
 		List<ScheduleMonth> all = months.findAllByOrderByFirstDay();
-		ScheduleMonth month = all.stream()
-			.filter(candidate -> candidate.getMonth().equals(requested))
-			.findFirst()
-			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Mês não encontrado."));
+		ScheduleMonth month = find(all, requested);
 		if (month.getStatus() == MonthStatus.PUBLISHED) {
 			return MonthResponse.of(month);
 		}
@@ -94,6 +108,17 @@ class MonthService {
 		}
 		month.publish(clock.instant());
 		return MonthResponse.of(month);
+	}
+
+	private static ScheduleMonth find(List<ScheduleMonth> all, YearMonth requested) {
+		return all.stream()
+			.filter(candidate -> candidate.getMonth().equals(requested))
+			.findFirst()
+			.orElseThrow(MonthService::notFound);
+	}
+
+	private static ApiException notFound() {
+		return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Mês não encontrado.");
 	}
 
 	/** O primeiro pode ser o mês atual ou o próximo. Depois, só o seguinte ao último, até o fim do próximo ano. */
@@ -125,6 +150,13 @@ class MonthService {
 
 	/** @param creatable meses que um admin pode criar agora; vazio para funcionário */
 	record MonthsResponse(List<MonthResponse> months, List<YearMonth> creatable) {
+	}
+
+	/**
+	 * @param people quem aparece na escala do mês, em ordem alfabética
+	 * @param days todos os dias do mês, em ordem
+	 */
+	record MonthDetailsResponse(YearMonth month, MonthStatus status, List<Person> people, List<Day> days) {
 	}
 
 	record MonthResponse(YearMonth month, MonthStatus status) {

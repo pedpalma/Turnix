@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.YearMonth;
 import noc.schedule.auth.CurrentAccount;
+import noc.schedule.schedule.MonthService.MonthDetailsResponse;
 import noc.schedule.schedule.MonthService.MonthResponse;
 import noc.schedule.schedule.MonthService.MonthsResponse;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,13 @@ class MonthController {
 	@GetMapping
 	MonthsResponse list(@AuthenticationPrincipal CurrentAccount current) {
 		return monthService.list(current);
+	}
+
+	@Operation(summary = "Mostra a escala de um mês",
+			description = "Para funcionários, um rascunho responde 404, como se não existisse.")
+	@GetMapping("/{month}")
+	MonthDetailsResponse find(@AuthenticationPrincipal CurrentAccount current, @PathVariable YearMonth month) {
+		return monthService.find(current, month);
 	}
 
 	@Operation(summary = "Cria um mês em rascunho, só para admin",

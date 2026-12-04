@@ -2,16 +2,19 @@ import type { Page, Route } from "@playwright/test";
 
 export type Account = {
   id: number;
+  /** Igual ao id da conta, para simplificar. */
+  employeeId: number | null;
   username: string;
   name: string | null;
   role: "ADMIN" | "EMPLOYEE";
   mustChangePassword: boolean;
 };
 
-export type ManagedAccount = Account & { active: boolean };
+export type ManagedAccount = Omit<Account, "employeeId"> & { active: boolean };
 
 export const ana: Account = {
   id: 2,
+  employeeId: 2,
   username: "ana.souza",
   name: "Ana",
   role: "EMPLOYEE",
@@ -20,6 +23,7 @@ export const ana: Account = {
 
 export const admin: Account = {
   id: 1,
+  employeeId: null,
   username: "admin",
   name: null,
   role: "ADMIN",
@@ -38,6 +42,8 @@ export type Holiday = {
   source: "NATIONAL" | "MANUAL";
   removable: boolean;
 };
+
+export type AssignmentStatus = "WORK" | "OFF" | "VACATION" | "ABSENCE";
 
 type Body = Record<string, string | undefined>;
 
@@ -76,6 +82,10 @@ export class FakeApi {
   ];
   months: { month: string; status: "DRAFT" | "PUBLISHED" }[] = [];
   creatable = ["2026-12", "2027-01"];
+  /** Situações diferentes do padrão, por data e funcionário. Nulo para quem não faz parte da equipe no dia. */
+  assignments: Record<string, Record<number, AssignmentStatus | null>> = {};
+  /** Funcionário de plantão, por segunda-feira. */
+  onCallWeeks: Record<string, number> = {};
   readonly writes: { path: string; body: Body | null }[] = [];
 
   async install(page: Page) {
@@ -106,6 +116,12 @@ export class FakeApi {
       await route.fulfill({ status: 204 });
     } else if (path === "/auth/password") {
       await this.changePassword(route, this.account, body ?? {});
+    } else if (
+      path.startsWith("/months") &&
+      request.method() === "GET" &&
+      !this.account.mustChangePassword
+    ) {
+      await this.showMonths(route, this.account, path);
     } else if (/^\/(accounts|on-call|holidays|months)/.test(path)) {
       await this.manage(route, this.account, path, body ?? {});
     } else {
@@ -178,13 +194,62 @@ export class FakeApi {
     });
   }
 
+  private async showMonths(route: Route, current: Account, path: string) {
+    const isAdmin = current.role === "ADMIN";
+    const visible = this.months.filter(
+      ({ status }) => isAdmin || status === "PUBLISHED",
+    );
+    if (path === "/months") {
+      await route.fulfill({
+        json: { months: visible, creatable: isAdmin ? this.creatable : [] },
+      });
+      return;
+    }
+    const month = visible.find((item) => path === `/months/${item.month}`);
+    if (!month) {
+      await problem(route, 404, "NOT_FOUND", "Mês não encontrado.");
+      return;
+    }
+    const team = this.managed
+      .filter(({ role, active }) => role === "EMPLOYEE" && active)
+      .sort((a, b) => a.name!.localeCompare(b.name!));
+    const days = [];
+    const date = new Date(`${month.month}-01T00:00:00Z`);
+    while (date.toISOString().startsWith(month.month)) {
+      const iso = date.toISOString().slice(0, 10);
+      const monday = new Date(date);
+      monday.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+      const holiday = this.holidays.find((item) => item.date === iso)?.name;
+      const standard = holiday || date.getUTCDay() % 6 === 0 ? "OFF" : "WORK";
+      days.push({
+        date: iso,
+        holiday: holiday ?? null,
+        onCallEmployeeId:
+          this.onCallWeeks[monday.toISOString().slice(0, 10)] ?? null,
+        assignments: team
+          .map(({ id }) => {
+            const status = this.assignments[iso]?.[id];
+            return {
+              employeeId: id,
+              status: status === undefined ? standard : status,
+            };
+          })
+          .filter(({ status }) => status !== null),
+      });
+      date.setUTCDate(date.getUTCDate() + 1);
+    }
+    await route.fulfill({
+      json: {
+        ...month,
+        people: team.map(({ id, name }) => ({ employeeId: id, name })),
+        days,
+      },
+    });
+  }
+
   private async manageMonths(route: Route, path: string, body: Body) {
     const [, , id] = path.split("/");
-    if (route.request().method() === "GET") {
-      await route.fulfill({
-        json: { months: this.months, creatable: this.creatable },
-      });
-    } else if (id) {
+    if (id) {
       const month = this.months.find((item) => item.month === id);
       if (!month) {
         await problem(route, 404, "NOT_FOUND", "Mês não encontrado.");

@@ -8,11 +8,12 @@ import {
 
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { refreshMonths } from "@/lib/months";
 import { onCallQuery } from "@/lib/on-call";
 import { sessionQuery, type Account } from "@/lib/session";
 
 /** Conta vista por um admin. */
-export type ManagedAccount = Account & { active: boolean };
+export type ManagedAccount = Omit<Account, "employeeId"> & { active: boolean };
 
 /** A senha provisória só vem nesta resposta: depois, nem a API sabe qual é. */
 export type AccountAccess = {
@@ -45,12 +46,13 @@ export function useIsChangingAccount() {
 
 /**
  * Recarrega a lista mesmo com erro: a mudança pode ter sido feita sem a resposta chegar.
- * O plantão também depende das contas.
+ * O plantão e a escala também dependem das contas.
  */
 function useRefreshAccounts() {
   const client = useQueryClient();
   return () => {
     void client.invalidateQueries(onCallQuery);
+    void refreshMonths(client);
     return client.invalidateQueries(accountsQuery);
   };
 }
