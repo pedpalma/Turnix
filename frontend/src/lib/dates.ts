@@ -10,6 +10,13 @@ function formatter(options: Intl.DateTimeFormatOptions) {
 /** "31 de janeiro" */
 export const formatDay = formatter({ day: "numeric", month: "long" });
 
+/** "janeiro de 2030", a partir de "2030-01" */
+export function formatMonth(month: string) {
+  return monthAndYear(`${month}-01`);
+}
+
+const monthAndYear = formatter({ month: "long", year: "numeric" });
+
 /** "quinta-feira" */
 export const formatWeekday = formatter({ weekday: "long" });
 

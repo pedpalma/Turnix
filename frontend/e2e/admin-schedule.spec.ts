@@ -31,6 +31,106 @@ const panel = (page: Page, name: string) =>
 const items = (page: Page, name: string) =>
   panel(page, name).getByRole("listitem");
 
+test.describe("meses", () => {
+  const title = "Meses";
+
+  test("são criados em rascunho, a começar pelo atual ou pelo próximo", async ({
+    page,
+    api,
+  }) => {
+    await page.goto("/admin");
+    await expect(
+      panel(page, title).getByText("Nenhum mês foi criado ainda."),
+    ).toBeVisible();
+    await expect(button(page, "Criar dezembro de 2026")).toBeVisible();
+    await button(page, "Criar janeiro de 2027").focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByText("Rascunho de janeiro de 2027 criado."),
+    ).toBeVisible();
+    await expect(items(page, title)).toHaveText([/janeiro de 2027.*Rascunho/]);
+    await expect(button(page, "Criar dezembro de 2026")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { level: 2, name: title }),
+    ).toBeFocused();
+
+    await button(page, "Criar fevereiro de 2027").click();
+    await expect(items(page, title)).toHaveCount(2);
+    expect(api.writes.map(({ body }) => body)).toEqual([
+      { month: "2027-01" },
+      { month: "2027-02" },
+    ]);
+  });
+
+  test("são publicados em ordem, depois da confirmação", async ({
+    page,
+    api,
+  }) => {
+    api.months = [
+      { month: "2026-11", status: "PUBLISHED" },
+      { month: "2026-12", status: "PUBLISHED" },
+      { month: "2027-01", status: "DRAFT" },
+      { month: "2027-02", status: "DRAFT" },
+    ];
+    api.creatable = [];
+    await page.goto("/admin");
+    await expect(items(page, title)).toHaveText([
+      /dezembro de 2026.*Publicado/,
+      /janeiro de 2027.*Rascunho/,
+      /fevereiro de 2027.*Rascunho/,
+    ]);
+    await expect(panel(page, title).getByText(/^Criar/)).toHaveCount(0);
+    await expect(button(page, "Publicar fevereiro de 2027")).toHaveCount(0);
+
+    await button(page, "Publicar janeiro de 2027").click();
+    await button(page, "Cancelar").click();
+    await expect(button(page, "Publicar janeiro de 2027")).toBeFocused();
+    expect(api.writes).toEqual([]);
+
+    await button(page, "Publicar janeiro de 2027").click();
+    await button(page, "Publicar").click();
+    await expect(
+      page.getByText("Escala de janeiro de 2027 publicada."),
+    ).toBeVisible();
+    await expect(items(page, title)).toHaveText([
+      /janeiro de 2027.*Publicado/,
+      /fevereiro de 2027.*Rascunho/,
+    ]);
+    await expect(
+      page.getByRole("heading", { level: 2, name: title }),
+    ).toBeFocused();
+    await expect(button(page, "Publicar fevereiro de 2027")).toBeVisible();
+    expect(api.writes.map(({ path }) => path)).toEqual([
+      "/months/2027-01/publish",
+    ]);
+  });
+
+  test("mostram os erros e a lista atual", async ({ page, api }) => {
+    await page.goto("/admin");
+    await expect(button(page, "Criar janeiro de 2027")).toBeVisible();
+    // Outro admin criou dezembro e janeiro.
+    api.months = [
+      { month: "2026-12", status: "DRAFT" },
+      { month: "2027-01", status: "DRAFT" },
+    ];
+    api.creatable = ["2027-02"];
+    await button(page, "Criar janeiro de 2027").click();
+    await expect(
+      panel(page, title).getByText("Os meses são criados em ordem."),
+    ).toBeInViewport();
+    await expect(items(page, title)).toHaveCount(2);
+
+    await button(page, "Publicar dezembro de 2026").click();
+    api.available = false;
+    await button(page, "Publicar").click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Publicar dezembro de 2026?" })
+        .getByText("Não foi possível falar com o servidor."),
+    ).toBeVisible();
+  });
+});
+
 test.describe("ordem do plantão", () => {
   const title = "Ordem do plantão";
 
@@ -168,7 +268,7 @@ test.describe("feriados", () => {
     await button(page, "Adicionar").click();
     await expect(field(page, "Nome")).toBeFocused();
     await expect(field(page, "Data")).toHaveAccessibleDescription(
-      "Informe a data.",
+      /Informe a data\.$/,
     );
 
     await field(page, "Nome").fill("Carnaval");
@@ -246,6 +346,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     api,
   }) => {
     api.onCall = [2, 3];
+    api.months = [
+      { month: "2026-12", status: "PUBLISHED" },
+      { month: "2027-02", status: "DRAFT" },
+    ];
+    api.creatable = ["2027-03"];
     api.managed[2].name = "Maximiliana-Bernardina das Conceições";
     api.managed[3].name = "Maximiliano-Bernardino das Conceições e Silveira";
     api.holidays.push(
@@ -270,6 +375,11 @@ for (const colorScheme of ["light", "dark"] as const) {
 
     await button(page, "Adicionar feriado").click();
     await expect(field(page, "Data")).toBeVisible();
+    await check(page);
+    await button(page, "Cancelar").click();
+
+    await button(page, "Publicar fevereiro de 2027").click();
+    await expect(button(page, "Publicar")).toBeVisible();
     await check(page);
   });
 }

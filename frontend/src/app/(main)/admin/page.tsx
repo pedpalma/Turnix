@@ -5,6 +5,7 @@ import { ResetOnHide } from "@/components/reset-on-hide";
 
 import { Accounts } from "./accounts";
 import { Holidays } from "./holidays";
+import { Months } from "./months";
 import { OnCallRotation } from "./on-call-rotation";
 
 export const metadata: Metadata = { title: "Gerência" };
@@ -15,7 +16,10 @@ export default function AdminPage() {
       <ResetOnHide>
         <Accounts />
         <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
-          <OnCallRotation />
+          <div className="grid gap-5">
+            <Months />
+            <OnCallRotation />
+          </div>
           <Holidays />
         </div>
       </ResetOnHide>

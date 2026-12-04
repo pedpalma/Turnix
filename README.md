@@ -46,6 +46,7 @@ A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o 
 
 ## Escala
 
+- **Meses:** criados em ordem na tela Gerência, a começar pelo atual ou pelo próximo, até o fim do próximo ano. Cada um nasce em rascunho, com trabalho de segunda a sexta, folga nos fins de semana e feriados, e o plantão. A equipe só vê os publicados, e a publicação não tem volta. Crie cada mês antes de ele começar: os dias que já passaram são preenchidos com a equipe e a ordem do plantão do momento da criação.
 - **Feriados:** os nacionais são calculados pela API, inclusive a Sexta-feira Santa. Os estaduais, os municipais e os pontos facultativos são adicionados na tela Gerência, até o fim do próximo ano.
 - **Plantão:** uma semana por pessoa, de segunda a domingo, na ordem definida na Gerência. Mudanças valem a partir da próxima segunda-feira. Quem é desativado sai da ordem, e a única pessoa no plantão não pode ser desativada.
 

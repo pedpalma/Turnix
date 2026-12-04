@@ -46,6 +46,8 @@ class SecurityConfig {
 				.authenticated()
 				.requestMatchers("/api/v1/accounts/**", "/api/v1/holidays/**", "/api/v1/on-call/**")
 				.hasRole("ADMIN")
+				.requestMatchers(HttpMethod.POST, "/api/v1/months/**")
+				.hasRole("ADMIN")
 				.requestMatchers("/api/**")
 				.hasAnyRole("ADMIN", "EMPLOYEE")
 				.anyRequest()
