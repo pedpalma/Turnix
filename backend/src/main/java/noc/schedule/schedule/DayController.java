@@ -51,7 +51,8 @@ class DayController {
 
 	@Operation(summary = "Lança férias ou ausência entre duas datas, ou volta ao padrão",
 			description = "Vale para todos os dias em que a pessoa faz parte da equipe, inclusive fins de semana e "
-					+ "feriados. As datas precisam ser de meses já criados.")
+					+ "feriados. Férias e ausências podem ir até o fim do próximo ano e criam em rascunho os meses que "
+					+ "faltam. A volta ao padrão só alcança meses já criados.")
 	@PostMapping("/assignments/period")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void changePeriod(@AuthenticationPrincipal CurrentAccount current, @RequestBody PeriodChange body) {
