@@ -48,7 +48,8 @@ export type ChangeEntry = {
     | "DAY_CHANGED"
     | "VACATION_ADDED"
     | "ABSENCE_ADDED"
-    | "STANDARD_RESTORED";
+    | "STANDARD_RESTORED"
+    | "SPECIAL_DAYS_CHANGED";
   /** Conta que foi mudada, nas ações de gestão de contas. */
   target: string | null;
   items: ChangeItem[];

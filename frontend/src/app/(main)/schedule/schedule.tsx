@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Loading, LoadError } from "@/components/loading";
 import { PublishMonthDialog } from "@/components/publish-month-dialog";
 import { useAccount } from "@/components/session-gate";
+import { useSpecialDaysEdits } from "@/components/special-days-edits";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Panel } from "@/components/ui/panel";
@@ -22,6 +23,8 @@ import { Calendar } from "./calendar";
 import { DayDetails } from "./day-details";
 import { OtherMonths } from "./other-months";
 import { ChangePeriod } from "./change-period";
+import { SpecialDays } from "./special-days";
+import { UnsavedChanges } from "./unsaved-changes";
 
 export function Schedule() {
   const today = useToday();
@@ -85,6 +88,8 @@ function MonthView({ months, current, today }: MonthViewProps) {
     isFetching,
     refetch,
   } = useMonth(current);
+  const [view, setView] = useState<"month" | "special-days">("month");
+  const edits = useSpecialDaysEdits();
   // Pessoa escolhida no filtro, ou null para a equipe toda.
   const [chosenPerson, setChosenPerson] = useState<number | null>(null);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
@@ -142,8 +147,47 @@ function MonthView({ months, current, today }: MonthViewProps) {
         >
           <ChevronRight aria-hidden className="size-5.5" />
         </Button>
-        <div className="flex gap-2.5 max-md:w-full md:ml-auto">
-          {ownEmployeeId === null ? (
+        <div className="flex flex-wrap items-center gap-2.5 max-md:w-full md:ml-auto">
+          <div className="max-md:w-full">
+            {ownEmployeeId === null ? (
+              <ChoiceGroup
+                legend="Visão"
+                hideLegend
+                name="schedule-view"
+                value={view}
+                options={[
+                  { value: "month", label: "Mês" },
+                  { value: "special-days", label: "Fins de semana" },
+                ]}
+                onValueChange={setView}
+              />
+            ) : (
+              <ChoiceGroup
+                legend="Mostrar"
+                hideLegend
+                name="schedule-view"
+                value={
+                  view === "special-days"
+                    ? view
+                    : chosenPerson === null
+                      ? "team"
+                      : "own"
+                }
+                options={[
+                  { value: "team", label: "Equipe" },
+                  { value: "own", label: "Só eu" },
+                  { value: "special-days", label: "Fins de semana" },
+                ]}
+                onValueChange={(value) => {
+                  setView(value === "special-days" ? value : "month");
+                  if (value !== "special-days") {
+                    setChosenPerson(value === "own" ? ownEmployeeId : null);
+                  }
+                }}
+              />
+            )}
+          </div>
+          {ownEmployeeId === null && view === "month" && (
             <Select
               aria-label="Mostrar"
               className="min-w-0 max-md:flex-1 md:w-56"
@@ -159,22 +203,8 @@ function MonthView({ months, current, today }: MonthViewProps) {
                 </option>
               ))}
             </Select>
-          ) : (
-            <ChoiceGroup
-              legend="Mostrar"
-              hideLegend
-              name="schedule-view"
-              value={chosenPerson === null ? "team" : "own"}
-              options={[
-                { value: "team", label: "Equipe" },
-                { value: "own", label: "Só eu" },
-              ]}
-              onValueChange={(value) =>
-                setChosenPerson(value === "own" ? ownEmployeeId : null)
-              }
-            />
           )}
-          {isAdmin && month && day && (
+          {isAdmin && view === "month" && month && day && (
             <ChangePeriod
               key={current}
               months={months.map((item) => item.month)}
@@ -190,8 +220,11 @@ function MonthView({ months, current, today }: MonthViewProps) {
         months={months}
         index={index}
         headingRef={headingRef}
+        hasUnsavedChanges={edits.months.includes(current)}
       />
-      {month && day ? (
+      {month && day && view === "special-days" ? (
+        <SpecialDays key={current} month={month} today={today} edits={edits} />
+      ) : month && day ? (
         <div className="grid items-start gap-5 lg:grid-cols-[306px_minmax(0,1fr)]">
           <Calendar
             month={month}
@@ -217,6 +250,7 @@ function MonthView({ months, current, today }: MonthViewProps) {
       ) : (
         <Loading />
       )}
+      {isAdmin && <UnsavedChanges edits={edits} month={current} />}
     </div>
   );
 }
@@ -225,10 +259,16 @@ type DraftNoticeProps = {
   months: Month[];
   index: number;
   headingRef: RefObject<HTMLElement | null>;
+  hasUnsavedChanges: boolean;
 };
 
 /** Só o admin recebe rascunhos da API. */
-function DraftNotice({ months, index, headingRef }: DraftNoticeProps) {
+function DraftNotice({
+  months,
+  index,
+  headingRef,
+  hasUnsavedChanges,
+}: DraftNoticeProps) {
   const [open, setOpen] = useState(false);
   // Sem isto, a janela reapareceria aberta na volta à página.
   useEffect(() => () => setOpen(false), []);
@@ -244,7 +284,9 @@ function DraftNotice({ months, index, headingRef }: DraftNoticeProps) {
             <strong className="font-semibold">Rascunho.</strong> A equipe só vê{" "}
             {formatMonth(month)} depois da publicação.
           </p>
-          {month === firstDraft ? (
+          {month === firstDraft && hasUnsavedChanges ? (
+            <p>Salve ou descarte as mudanças antes de publicar.</p>
+          ) : month === firstDraft ? (
             <Button
               className="max-md:w-full"
               onClick={(event) => {

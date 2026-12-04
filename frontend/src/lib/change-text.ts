@@ -31,6 +31,7 @@ const actionTexts: Record<
   ABSENCE_ADDED: ({ items }) => `lançou ausência para ${peopleOf(items)}`,
   STANDARD_RESTORED: ({ items }) =>
     `voltou ${peopleOf(items)} ao padrão da escala`,
+  SPECIAL_DAYS_CHANGED: () => "mudou fins de semana e feriados",
 };
 
 /** O que foi feito, para vir depois do nome de quem fez. */

@@ -40,7 +40,7 @@ export function ChoiceGroup<Value extends string>({
               onChange={() => onValueChange?.(value)}
               className="peer absolute inset-0 size-full cursor-pointer opacity-0"
             />
-            <span className="block rounded-full bg-muted px-4.25 py-2.5 transition-colors peer-checked:bg-primary peer-checked:font-medium peer-checked:text-primary-foreground peer-not-checked:peer-hover:bg-border peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-link">
+            <span className="block rounded-full bg-muted px-4.25 py-2.5 transition-colors peer-checked:bg-primary peer-checked:font-medium peer-checked:text-primary-foreground peer-not-checked:peer-hover:bg-border peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-link max-md:px-3.5">
               {label}
             </span>
           </label>
