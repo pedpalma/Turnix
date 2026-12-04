@@ -2,6 +2,7 @@ FROM eclipse-temurin:21.0.12.1_1-jdk-noble AS build
 WORKDIR /app
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
+RUN .mvn/download-maven.sh
 RUN ./mvnw -B -q dependency:go-offline
 COPY src src
 # Os testes precisam do Docker e rodam no CI, não durante a construção da imagem.
