@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import { MessageSquareText } from "lucide-react";
 import { Fragment } from "react";
 
 import { useAccount } from "@/components/session-gate";
@@ -162,7 +163,7 @@ function DayButton({
   isSelected,
   onSelect,
 }: DayButtonProps) {
-  const { date, holiday } = day;
+  const { date, holiday, note } = day;
   const shown = day.assignments.filter(
     ({ employeeId }) => person === null || employeeId === person,
   );
@@ -240,6 +241,14 @@ function DayButton({
             nameOf={nameOf}
             initials={initials}
           />
+        )}
+        {note !== null && (
+          <span className="flex max-w-full gap-1.25 leading-tight text-muted-foreground md:mt-1">
+            <MessageSquareText className="size-3.5 shrink-0 md:mt-px" />
+            <span className="line-clamp-2 wrap-anywhere max-md:hidden">
+              {note}
+            </span>
+          </span>
         )}
       </span>
     </button>
@@ -394,7 +403,7 @@ function describe(
   person: number | null,
   nameOf: (employeeId: number) => string,
 ) {
-  const { date, holiday, assignments } = day;
+  const { date, holiday, note, assignments } = day;
   const namesWith = (isWorking: boolean) =>
     joinNames(
       assignments
@@ -414,6 +423,7 @@ function describe(
       ownStatus &&
       `${nameOf(person)}: ${statusLabels[ownStatus]}`,
     assignments.length > 0 ? team : "Ninguém na escala",
+    note !== null && `Observação: ${note}`,
   ]
     .filter(Boolean)
     .join(". ");

@@ -1,16 +1,21 @@
 "use client";
 
+import { cn } from "cn";
+
 import { useAccount } from "@/components/session-gate";
 import { formatDay, formatMonthName, formatWeekday } from "@/lib/dates";
 import type { Day, MonthDetails } from "@/lib/months";
 import { joinNames, nameFinder, statusLabels } from "@/lib/schedule";
 
+import { EditDay } from "./edit-day";
+
 type DayDetailsProps = { month: MonthDetails; day: Day; today: string };
 
 export function DayDetails({ month, day, today }: DayDetailsProps) {
-  const { employeeId: ownEmployeeId } = useAccount();
+  const { employeeId: ownEmployeeId, role } = useAccount();
+  const isAdmin = role === "ADMIN";
   const nameOf = nameFinder(month, ownEmployeeId);
-  const { date, holiday, onCallEmployeeId, assignments } = day;
+  const { date, holiday, onCallEmployeeId, note, assignments } = day;
   const working = assignments.filter(({ status }) => status === "WORK");
   const away = assignments.filter(({ status }) => status !== "WORK");
 
@@ -18,13 +23,23 @@ export function DayDetails({ month, day, today }: DayDetailsProps) {
     <section
       aria-label="Dia escolhido"
       aria-live="polite"
-      className="rounded-[30px] bg-primary px-6 py-6.5 text-primary-foreground"
+      className="relative rounded-[30px] bg-primary px-6 py-6.5 text-primary-foreground"
     >
-      <p className="first-letter:uppercase">
+      {isAdmin && (
+        <div className="notch grid h-19 w-19 place-items-end justify-items-end">
+          <EditDay key={date} month={month} day={day} />
+        </div>
+      )}
+      <p className={cn("first-letter:uppercase", isAdmin && "pr-16")}>
         {formatWeekday(date)}
         {date === today && ", hoje"}
       </p>
-      <h2 className="mt-1 text-5xl leading-none tracking-tight font-stretch-expanded">
+      <h2
+        className={cn(
+          "text-5xl leading-none tracking-tight font-stretch-expanded",
+          isAdmin ? "mt-5" : "mt-1",
+        )}
+      >
         <span className="sr-only">{formatDay(date)}</span>
         <span aria-hidden>
           {Number(date.slice(8))}{" "}
@@ -70,6 +85,12 @@ export function DayDetails({ month, day, today }: DayDetailsProps) {
       <p className="wrap-anywhere">
         {onCallEmployeeId === null ? "Ninguém" : nameOf(onCallEmployeeId)}
       </p>
+      {note !== null && (
+        <>
+          <h3 className="mt-4 font-semibold">Observação</h3>
+          <p className="wrap-anywhere">{note}</p>
+        </>
+      )}
     </section>
   );
 }

@@ -17,3 +17,16 @@ export function Select({ className, ...props }: ComponentProps<"select">) {
     </div>
   );
 }
+
+/** Lista com o rótulo ao lado, para janelas com várias escolhas curtas. */
+export function SelectRow({
+  label,
+  ...props
+}: { label: string } & ComponentProps<"select">) {
+  return (
+    <label className="flex items-center justify-between gap-4">
+      <span className="min-w-0 wrap-anywhere">{label}</span>
+      <Select className="w-44 shrink-0 max-md:w-38" {...props} />
+    </label>
+  );
+}
