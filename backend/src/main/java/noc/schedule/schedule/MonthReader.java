@@ -9,7 +9,7 @@ import noc.schedule.holiday.HolidayCalendar;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Leitura da escala de um mês inteiro. */
+/** Leitura da escala. */
 @Component
 class MonthReader {
 
@@ -33,8 +33,11 @@ class MonthReader {
 	}
 
 	List<Day> days(YearMonth month) {
-		LocalDate first = month.atDay(1);
-		LocalDate last = month.atEndOfMonth();
+		return days(month.atDay(1), month.atEndOfMonth());
+	}
+
+	/** Os dias já criados entre duas datas, em ordem. */
+	List<Day> days(LocalDate first, LocalDate last) {
 		Map<LocalDate, String> holidayNames = holidays.between(first, last);
 		Map<LocalDate, List<Assignment>> assignments = jdbc
 			.sql("select a.date, a.employee_id, a.status from assignment a join employee e on e.id = a.employee_id "
@@ -48,13 +51,14 @@ class MonthReader {
 			.collect(Collectors.groupingBy(Map.Entry::getKey,
 					Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
 		return jdbc
-			.sql("select date, on_call_employee_id from schedule_day where date between :first and :last order by date")
+			.sql("select date, on_call_employee_id, note, version from schedule_day "
+					+ "where date between :first and :last order by date")
 			.param("first", first)
 			.param("last", last)
 			.query((row, number) -> {
 				LocalDate date = row.getObject("date", LocalDate.class);
 				return new Day(date, holidayNames.get(date), row.getObject("on_call_employee_id", Long.class),
-						assignments.getOrDefault(date, List.of()));
+						row.getString("note"), row.getInt("version"), assignments.getOrDefault(date, List.of()));
 			})
 			.list();
 	}
@@ -65,9 +69,12 @@ class MonthReader {
 	/**
 	 * @param holiday nome do feriado, ou nulo
 	 * @param onCallEmployeeId nulo se não há ninguém de plantão
+	 * @param note observação para toda a equipe, ou nula
+	 * @param version para conferir, ao salvar, se o dia mudou depois da consulta
 	 * @param assignments só de quem faz parte da equipe no dia
 	 */
-	record Day(LocalDate date, String holiday, Long onCallEmployeeId, List<Assignment> assignments) {
+	record Day(LocalDate date, String holiday, Long onCallEmployeeId, String note, int version,
+			List<Assignment> assignments) {
 	}
 
 	record Assignment(Long employeeId, AssignmentStatus status) {

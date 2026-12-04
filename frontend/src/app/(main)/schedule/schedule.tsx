@@ -21,6 +21,7 @@ import { useToday } from "@/lib/today";
 import { Calendar } from "./calendar";
 import { DayDetails } from "./day-details";
 import { OtherMonths } from "./other-months";
+import { ChangePeriod } from "./change-period";
 
 export function Schedule() {
   const today = useToday();
@@ -76,7 +77,8 @@ type MonthViewProps = { months: Month[]; current: string; today: string };
 
 function MonthView({ months, current, today }: MonthViewProps) {
   const router = useRouter();
-  const { employeeId: ownEmployeeId } = useAccount();
+  const { employeeId: ownEmployeeId, role } = useAccount();
+  const isAdmin = role === "ADMIN";
   const {
     data: month,
     errorUpdateCount,
@@ -140,11 +142,11 @@ function MonthView({ months, current, today }: MonthViewProps) {
         >
           <ChevronRight aria-hidden className="size-5.5" />
         </Button>
-        <div className="max-md:w-full md:ml-auto">
+        <div className="flex gap-2.5 max-md:w-full md:ml-auto">
           {ownEmployeeId === null ? (
             <Select
               aria-label="Mostrar"
-              className="md:w-56"
+              className="min-w-0 max-md:flex-1 md:w-56"
               value={person ?? ""}
               onChange={({ target }) =>
                 setChosenPerson(target.value ? Number(target.value) : null)
@@ -170,6 +172,15 @@ function MonthView({ months, current, today }: MonthViewProps) {
               onValueChange={(value) =>
                 setChosenPerson(value === "own" ? ownEmployeeId : null)
               }
+            />
+          )}
+          {isAdmin && month && day && (
+            <ChangePeriod
+              key={current}
+              months={months.map((item) => item.month)}
+              people={month.people}
+              defaultPerson={person}
+              defaultDate={day.date}
             />
           )}
         </div>

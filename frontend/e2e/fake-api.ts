@@ -102,6 +102,10 @@ export class FakeApi {
   assignments: Record<string, Record<number, AssignmentStatus | null>> = {};
   /** Funcionário de plantão, por segunda-feira. */
   onCallWeeks: Record<string, number> = {};
+  /** Funcionário de plantão em dias diferentes do resto da semana. */
+  onCallDays: Record<string, number | null> = {};
+  notes: Record<string, string> = {};
+  versions: Record<string, number> = {};
   /** Histórico que a conta atual pode ver, do mais recente para o mais antigo. */
   changes: ChangeEntry[] = [];
   readonly writes: { path: string; body: Body | null }[] = [];
@@ -142,7 +146,9 @@ export class FakeApi {
       !this.account.mustChangePassword
     ) {
       await this.showMonths(route, this.account, path);
-    } else if (/^\/(accounts|on-call|holidays|months)/.test(path)) {
+    } else if (
+      /^\/(accounts|on-call|holidays|months|days|assignments)/.test(path)
+    ) {
       await this.manage(route, this.account, path, body ?? {});
     } else {
       await problem(route, 404, "NOT_FOUND", "Não encontrado.");
@@ -172,6 +178,10 @@ export class FakeApi {
       await this.manageOnCall(route, body);
     } else if (path.startsWith("/months")) {
       await this.manageMonths(route, path, body);
+    } else if (path.startsWith("/days")) {
+      await this.changeDay(route, path.split("/")[2], body);
+    } else if (path === "/assignments/period") {
+      await this.changePeriod(route, body);
     } else if (path.startsWith("/holidays")) {
       await this.manageHolidays(route, path, body);
     } else {
@@ -245,7 +255,11 @@ export class FakeApi {
         date: iso,
         holiday: holiday ?? null,
         onCallEmployeeId:
-          this.onCallWeeks[monday.toISOString().slice(0, 10)] ?? null,
+          iso in this.onCallDays
+            ? this.onCallDays[iso]
+            : (this.onCallWeeks[monday.toISOString().slice(0, 10)] ?? null),
+        note: this.notes[iso] ?? null,
+        version: this.versions[iso] ?? 0,
         assignments: team
           .map(({ id }) => {
             const status = this.assignments[iso]?.[id];
@@ -314,6 +328,61 @@ export class FakeApi {
       this.creatable = [next.toISOString().slice(0, 7)];
       await route.fulfill({ status: 201, json: created });
     }
+  }
+
+  private async changeDay(route: Route, date: string, body: Body) {
+    const day = body as unknown as {
+      version: number;
+      assignments: { employeeId: number; status: AssignmentStatus }[];
+      onCallEmployeeId: number | null;
+      note: string;
+    };
+    const version = this.versions[date] ?? 0;
+    if (day.version !== version) {
+      await problem(
+        route,
+        409,
+        "DAY_CHANGED",
+        "Este dia mudou enquanto a tela estava aberta. Confira como ele está agora e tente de novo.",
+      );
+      return;
+    }
+    this.versions[date] = version + 1;
+    this.assignments[date] = Object.fromEntries(
+      day.assignments.map(({ employeeId, status }) => [employeeId, status]),
+    );
+    this.onCallDays[date] = day.onCallEmployeeId;
+    if (day.note) {
+      this.notes[date] = day.note;
+    } else {
+      delete this.notes[date];
+    }
+    await route.fulfill({ status: 204 });
+  }
+
+  private async changePeriod(route: Route, body: Body) {
+    const { employeeId, status, firstDate, lastDate } = body;
+    const errors: Record<string, string> = {};
+    if (!firstDate) errors.firstDate = "Informe a data.";
+    if (!lastDate) errors.lastDate = "Informe a data.";
+    if (firstDate && lastDate && lastDate < firstDate) {
+      errors.lastDate = "A data final vem antes da inicial.";
+    }
+    if (Object.keys(errors).length > 0) {
+      await invalid(route, errors);
+      return;
+    }
+    const date = new Date(`${firstDate}T00:00:00Z`);
+    while (date.toISOString().slice(0, 10) <= lastDate!) {
+      const day = (this.assignments[date.toISOString().slice(0, 10)] ??= {});
+      if (status === "STANDARD") {
+        delete day[Number(employeeId)];
+      } else {
+        day[Number(employeeId)] = status as AssignmentStatus;
+      }
+      date.setUTCDate(date.getUTCDate() + 1);
+    }
+    await route.fulfill({ status: 204 });
   }
 
   private async manageHolidays(route: Route, path: string, body: Body) {

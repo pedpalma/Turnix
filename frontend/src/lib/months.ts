@@ -1,5 +1,7 @@
 import {
+  queryOptions,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -23,6 +25,10 @@ export type Day = {
   date: string;
   holiday: string | null;
   onCallEmployeeId: number | null;
+  /** Observação para toda a equipe. */
+  note: string | null;
+  /** Vai junto com a edição, para ela não desfazer outra mais recente. */
+  version: number;
   /** Só de quem faz parte da equipe no dia, na ordem de people. */
   assignments: { employeeId: number; status: AssignmentStatus }[];
 };
@@ -50,10 +56,69 @@ export function useMonths() {
   });
 }
 
-export function useMonth(month: string) {
-  return useQuery({
+function monthQuery(month: string) {
+  return queryOptions({
     queryKey: [...monthsKey, month],
     queryFn: ({ signal }) => api<MonthDetails>(`/months/${month}`, { signal }),
+  });
+}
+
+export function useMonth(month: string) {
+  return useQuery(monthQuery(month));
+}
+
+/** Dias de vários meses, com os que já carregaram. */
+export function useDaysOf(months: string[]) {
+  const results = useQueries({ queries: months.map(monthQuery) });
+  const missing = results.filter(({ data }) => !data);
+  return {
+    days: results.flatMap(({ data }) => data?.days ?? []),
+    isPending: missing.length > 0,
+    isError: missing.some(({ isError }) => isError),
+  };
+}
+
+type DayChange = Pick<
+  Day,
+  "date" | "version" | "assignments" | "onCallEmployeeId"
+> & { note: string };
+
+export function useChangeDay() {
+  const client = useQueryClient();
+  const change = useMutation({
+    mutationFn: ({ date, ...day }: DayChange) =>
+      api(`/days/${date}`, { method: "PUT", body: day }),
+    onSuccess: () => notify("Escala salva."),
+    onSettled: () => refreshMonths(client),
+  });
+  /** O dia como está agora, depois de a escala ser recarregada. */
+  function latest(date: string) {
+    return client
+      .getQueryData(monthQuery(date.slice(0, 7)).queryKey)
+      ?.days.find((day) => day.date === date);
+  }
+  return { change, latest };
+}
+
+export type PeriodStatus = "VACATION" | "ABSENCE" | "STANDARD";
+
+const periodMessages: Record<PeriodStatus, string> = {
+  VACATION: "Férias lançadas.",
+  ABSENCE: "Ausência lançada.",
+  STANDARD: "Dias de volta ao padrão.",
+};
+
+export function useChangePeriod() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (period: {
+      employeeId: number;
+      status: PeriodStatus;
+      firstDate: string | null;
+      lastDate: string | null;
+    }) => api("/assignments/period", { method: "POST", body: period }),
+    onSuccess: (_data, { status }) => notify(periodMessages[status]),
+    onSettled: () => refreshMonths(client),
   });
 }
 

@@ -1,5 +1,5 @@
 import type { ChangeEntry, ChangeItem } from "@/lib/change-log";
-import { dateOf, formatMonth, formatPeriod } from "@/lib/dates";
+import { dateOf, formatDay, formatMonth, formatPeriod } from "@/lib/dates";
 import { joinNames } from "@/lib/schedule";
 
 const statusNames: Record<string, string> = {
@@ -26,6 +26,11 @@ const actionTexts: Record<
   HOLIDAY_REMOVED: () => "removeu um feriado",
   MONTH_CREATED: ({ items }) => `criou o rascunho de ${monthOf(items)}`,
   MONTH_PUBLISHED: ({ items }) => `publicou a escala de ${monthOf(items)}`,
+  DAY_CHANGED: ({ items }) => `mudou o dia ${formatDay(items[0].firstDate!)}`,
+  VACATION_ADDED: ({ items }) => `lançou férias para ${peopleOf(items)}`,
+  ABSENCE_ADDED: ({ items }) => `lançou ausência para ${peopleOf(items)}`,
+  STANDARD_RESTORED: ({ items }) =>
+    `voltou ${peopleOf(items)} ao padrão da escala`,
 };
 
 /** O que foi feito, para vir depois do nome de quem fez. */
@@ -74,6 +79,10 @@ export function describeItems({ createdAt, items }: ChangeEntry) {
         return `${people}, ${period}: ${group.length > 1 ? "saíram" : "saiu"} da escala`;
       case "STATUS":
         return `${people}, ${period}: ${transition(statusNames[oldValue!], statusNames[newValue!])}`;
+      case "NOTE":
+        return newValue === null
+          ? `Observação removida, ${period}: ${oldValue}`
+          : `Observação, ${period}: ${transition(oldValue, newValue)}`;
       case "ON_CALL":
         return `Plantão, ${period}: ${transition(oldValue ?? "ninguém", newValue ?? "ninguém")}`;
     }

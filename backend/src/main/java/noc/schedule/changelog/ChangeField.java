@@ -18,6 +18,8 @@ public enum ChangeField {
 	STATUS,
 
 	/** Id do funcionário de plantão. */
-	ON_CALL
+	ON_CALL,
+
+	NOTE
 
 }

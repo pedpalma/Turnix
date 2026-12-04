@@ -153,8 +153,8 @@ class MonthService {
 		for (; !monday.isAfter(month.atEndOfMonth()); monday = monday.plusWeeks(1)) {
 			Long employeeId = onCall.employeeInWeek(monday);
 			if (monday.isBefore(month.atDay(1))) {
-				// A semana continua como terminou no mês anterior, mesmo sem ninguém: a ordem pode ter mudado depois.
-				Optional<Optional<Long>> eve = days.onCallAt(month.atDay(1).minusDays(1));
+				// A semana continua como a ordem a deixou no mês anterior, mesmo sem ninguém: ela pode ter mudado depois.
+				Optional<Optional<Long>> eve = days.rotationAt(month.atDay(1).minusDays(1));
 				if (eve.isPresent()) {
 					employeeId = eve.get().orElse(null);
 				}

@@ -42,8 +42,9 @@
 /* Recorte no canto superior direito de um painel colorido. O elemento fica dentro do painel. */
 @utility notch {
   position: absolute;
-  top: 0;
-  right: 0;
+  /* Um pixel para fora, para a cor do painel não aparecer na borda em telas com zoom. */
+  top: -1px;
+  right: -1px;
   border-bottom-left-radius: 38px;
   background: var(--background);
 
@@ -60,14 +61,17 @@
     );
   }
 
+  /* Um pixel maiores, por cima do recorte, para a emenda não aparecer. */
   &::before {
-    top: 0;
+    top: 1px;
     left: -26px;
+    width: 27px;
   }
 
   &::after {
-    top: 100%;
-    right: 0;
+    top: calc(100% - 1px);
+    right: 1px;
+    height: 27px;
   }
 }
 

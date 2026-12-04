@@ -37,8 +37,12 @@ export function formatShortDay(date: string) {
 
 /** Dia seguinte, no mesmo formato. */
 export function nextDay(date: string) {
+  return addDays(date, 1);
+}
+
+export function addDays(date: string, days: number) {
   const next = new Date(`${date}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + 1);
+  next.setUTCDate(next.getUTCDate() + days);
   return next.toISOString().slice(0, 10);
 }
 
