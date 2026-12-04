@@ -23,7 +23,7 @@ public class AdminAccountService {
 
 	@Transactional
 	public String create(String rawUsername) {
-		accounts.lockAccountChanges();
+		accounts.lockChanges();
 		String username = Usernames.normalize(rawUsername);
 		if (!Usernames.isValid(username)) {
 			throw new IllegalArgumentException("Usuário inválido. " + Usernames.INVALID_MESSAGE);
@@ -38,7 +38,7 @@ public class AdminAccountService {
 
 	@Transactional
 	public String resetPassword(String rawUsername) {
-		accounts.lockAccountChanges();
+		accounts.lockChanges();
 		String username = Usernames.normalize(rawUsername);
 		Account account = accounts.findByUsername(username)
 			.flatMap(found -> accounts.findByIdForUpdate(found.getId()))

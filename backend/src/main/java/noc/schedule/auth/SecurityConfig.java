@@ -44,7 +44,7 @@ class SecurityConfig {
 				.permitAll()
 				.requestMatchers("/api/v1/auth/**")
 				.authenticated()
-				.requestMatchers("/api/v1/accounts/**")
+				.requestMatchers("/api/v1/accounts/**", "/api/v1/holidays/**", "/api/v1/on-call/**")
 				.hasRole("ADMIN")
 				.requestMatchers("/api/**")
 				.hasAnyRole("ADMIN", "EMPLOYEE")
