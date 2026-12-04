@@ -20,7 +20,10 @@ public enum ChangeAction {
 	DAY_CHANGED, VACATION_ADDED, ABSENCE_ADDED,
 
 	/** Volta de uma pessoa ao padrão entre duas datas. */
-	STANDARD_RESTORED;
+	STANDARD_RESTORED,
+
+	/** Distribuição do trabalho em vários fins de semana e feriados de uma vez. */
+	SPECIAL_DAYS_CHANGED;
 
 	/** Como a ação aparece para a equipe, que não vê contas nem a ordem do plantão. */
 	ChangeAction forTeam() {

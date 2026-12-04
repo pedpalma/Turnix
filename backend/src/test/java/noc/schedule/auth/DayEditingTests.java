@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
@@ -66,11 +68,13 @@ class DayEditingTests extends AuthTestSupport {
 	void onlyAdminsEdit() throws Exception {
 		for (MockHttpServletRequestBuilder request : List.of(
 				write(put("/api/v1/days/2026-12-22"), day("2026-12-22", "WORK", "WORK", "OFF", id(ana), "")),
+				write(patch("/api/v1/assignments"), "{\"days\": [" + special("2026-12-19", caio, "WORK") + "]}"),
 				write(post(PERIOD), period(ana, "VACATION", "2026-12-22", "2026-12-23")))) {
 			mockMvc.perform(request).andExpect(status().isUnauthorized());
 			mockMvc.perform(request.cookie(employee)).andExpect(status().isForbidden());
 		}
 		assertThat(statusOf(caio, "2026-12-22")).isEqualTo("WORK");
+		assertThat(statusOf(caio, "2026-12-19")).isEqualTo("OFF");
 	}
 
 	@Test
@@ -317,6 +321,79 @@ class DayEditingTests extends AuthTestSupport {
 		mockMvc.perform(write(post(PERIOD), period(ana, "VACATION", "2026-11-01", "2026-12-21")).cookie(admin))
 			.andExpect(jsonPath("$.errors.firstDate")
 				.value(containsString("entre 1 de dezembro de 2026 e 31 de janeiro de 2027")));
+	}
+
+	@Test
+	void distributesSeveralSpecialDaysAtOnce() throws Exception {
+		changeSpecialDays(special("2026-12-19", ana, "WORK", bia, "WORK"), special("2026-12-25", caio, "WORK"),
+				special("2027-01-02", bia, "WORK")).andExpect(status().isNoContent());
+
+		assertThat(count("assignment a join schedule_day d using (date) where a.status = 'WORK' and "
+				+ "(extract(isodow from date) > 5 or date in ('2026-12-25', '2027-01-01'))")).isEqualTo(4);
+		log(employee).andExpect(jsonPath("$.entries[*].action").value(contains("SPECIAL_DAYS_CHANGED")))
+			.andExpect(jsonPath("$.entries[0].items[*].person").value(contains("Ana", "Bia", "Caio")))
+			.andExpect(jsonPath("$.entries[0].items[*].firstDate")
+				.value(contains("2026-12-19", "2026-12-19", "2026-12-25")))
+			.andExpect(jsonPath("$.entries[0].items[0].oldValue").value("OFF"))
+			.andExpect(jsonPath("$.entries[0].items[0].newValue").value("WORK"));
+		// O que mudou no rascunho fica em outro registro, só para admins.
+		log(admin).andExpect(jsonPath("$.entries.length()").value(2));
+
+		int entries = count("change_log");
+		int version = version("2026-12-19");
+		changeSpecialDays(special("2026-12-19", ana, "WORK")).andExpect(status().isNoContent());
+		assertThat(count("change_log")).isEqualTo(entries);
+		assertThat(version("2026-12-19")).isEqualTo(version);
+	}
+
+	@Test
+	void oneChangedDayRefusesAllOfThem() throws Exception {
+		String stale = special("2026-12-20", bia, "WORK");
+		edit("2026-12-20", "OFF", "OFF", "OFF", id(bia), "Janela às 22h").andExpect(status().isNoContent());
+
+		changeSpecialDays(special("2026-12-19", ana, "WORK"), stale).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("DAY_CHANGED"));
+		assertThat(statusOf(ana, "2026-12-19")).isEqualTo("OFF");
+
+		// Deixou de ser feriado depois da consulta: é um conflito, e não um pedido inválido.
+		change(post("/api/v1/holidays"), "{\"date\": \"2026-12-22\", \"name\": \"Recesso\"}");
+		String holiday = special("2026-12-22", ana, "WORK");
+		change(delete("/api/v1/holidays/2026-12-22"), "");
+		changeSpecialDays(holiday).andExpect(status().isConflict());
+	}
+
+	@Test
+	void refusesInvalidSpecialDays() throws Exception {
+		change(post(PERIOD), period(caio, "VACATION", "2026-12-19", "2026-12-20"));
+		String valid = special("2026-12-19", ana, "WORK");
+		for (String[] days : new String[][] { {}, { "null" }, { valid, valid }, { "{\"version\": 1}" },
+				{ valid, special("2026-12-22", ana, "OFF") }, { valid, special("2026-12-20", caio, "WORK") },
+				{ valid, special("2026-12-20", ana, "VACATION") }, { special("2026-12-19", ana, "WORK", ana, "OFF") },
+				{ valid, "{\"date\": \"2027-02-06\", \"version\": 0}" },
+				{ valid, "{\"date\": \"+999999999-12-31\", \"version\": 0}" },
+				{ valid, "{\"date\": \"2026-12-20\", \"version\": %d, \"assignments\": [null, {}]}"
+					.formatted(version("2026-12-20")) } }) {
+			changeSpecialDays(days).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.days").exists());
+		}
+		mockMvc.perform(write(patch("/api/v1/assignments"), "{}").cookie(admin)).andExpect(status().isBadRequest());
+		assertThat(statusOf(ana, "2026-12-19")).isEqualTo("OFF");
+		assertThat(statusOf(caio, "2026-12-20")).isEqualTo("VACATION");
+	}
+
+	private ResultActions changeSpecialDays(String... days) throws Exception {
+		return mockMvc.perform(write(patch("/api/v1/assignments"), "{\"days\": [" + String.join(",", days) + "]}")
+			.cookie(admin));
+	}
+
+	/** Mudança de um dia, com a versão atual. As pessoas vêm seguidas da situação. */
+	private String special(String date, Object... peopleAndStatuses) {
+		List<String> assignments = new ArrayList<>();
+		for (int i = 0; i < peopleAndStatuses.length; i += 2) {
+			assignments.add("{\"employeeId\": %d, \"status\": \"%s\"}".formatted(id((Account) peopleAndStatuses[i]),
+					peopleAndStatuses[i + 1]));
+		}
+		return "{\"date\": \"%s\", \"version\": %d, \"assignments\": [%s]}".formatted(date, version(date),
+				String.join(",", assignments));
 	}
 
 	@FunctionalInterface

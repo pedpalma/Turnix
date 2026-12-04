@@ -180,6 +180,8 @@ export class FakeApi {
       await this.manageMonths(route, path, body);
     } else if (path.startsWith("/days")) {
       await this.changeDay(route, path.split("/")[2], body);
+    } else if (path === "/assignments") {
+      await this.changeSpecialDays(route, body);
     } else if (path === "/assignments/period") {
       await this.changePeriod(route, body);
     } else if (path.startsWith("/holidays")) {
@@ -356,6 +358,30 @@ export class FakeApi {
       this.notes[date] = day.note;
     } else {
       delete this.notes[date];
+    }
+    await route.fulfill({ status: 204 });
+  }
+
+  private async changeSpecialDays(route: Route, body: Body) {
+    const days = body.days as unknown as {
+      date: string;
+      version: number;
+      assignments: { employeeId: number; status: AssignmentStatus }[];
+    }[];
+    if (days.some((day) => day.version !== (this.versions[day.date] ?? 0))) {
+      await problem(
+        route,
+        409,
+        "DAY_CHANGED",
+        "A escala mudou enquanto a tela estava aberta. Confira como ela está agora e tente de novo.",
+      );
+      return;
+    }
+    for (const { date, version, assignments } of days) {
+      this.versions[date] = version + 1;
+      for (const { employeeId, status } of assignments) {
+        (this.assignments[date] ??= {})[employeeId] = status;
+      }
     }
     await route.fulfill({ status: 204 });
   }

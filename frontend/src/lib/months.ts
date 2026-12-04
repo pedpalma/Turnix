@@ -100,6 +100,16 @@ export function useChangeDay() {
   return { change, latest };
 }
 
+export function useChangeSpecialDays() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (days: Pick<Day, "date" | "version" | "assignments">[]) =>
+      api("/assignments", { method: "PATCH", body: { days } }),
+    onSuccess: () => notify("Escala salva."),
+    onSettled: () => refreshMonths(client),
+  });
+}
+
 export type PeriodStatus = "VACATION" | "ABSENCE" | "STANDARD";
 
 const periodMessages: Record<PeriodStatus, string> = {

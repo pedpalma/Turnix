@@ -6,9 +6,11 @@ import java.time.LocalDate;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.schedule.DayService.DayChange;
 import noc.schedule.schedule.DayService.PeriodChange;
+import noc.schedule.schedule.DayService.SpecialDaysChange;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -36,6 +38,15 @@ class DayController {
 	void change(@AuthenticationPrincipal CurrentAccount current,
 			@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, @RequestBody DayChange body) {
 		dayService.change(current, date, body);
+	}
+
+	@Operation(summary = "Distribui trabalho e folga em vários fins de semana e feriados",
+			description = "Recebe só as situações que mudam, com a versão de cada dia. Se um deles mudou depois da "
+					+ "consulta, responde 409 e nada muda. Férias e ausências não mudam por aqui.")
+	@PatchMapping("/assignments")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void changeSpecialDays(@AuthenticationPrincipal CurrentAccount current, @RequestBody SpecialDaysChange body) {
+		dayService.changeSpecialDays(current, body);
 	}
 
 	@Operation(summary = "Lança férias ou ausência entre duas datas, ou volta ao padrão",

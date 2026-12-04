@@ -23,6 +23,14 @@ export const formatMonthName = formatter({ month: "long" });
 /** "quinta-feira" */
 export const formatWeekday = formatter({ weekday: "long" });
 
+/** "Sáb" */
+export function formatShortWeekday(date: string) {
+  const weekday = shortWeekday(date).replace(".", "");
+  return weekday[0].toUpperCase() + weekday.slice(1);
+}
+
+const shortWeekday = formatter({ weekday: "short" });
+
 /** "jan" */
 export function formatShortMonth(date: string) {
   return shortMonth(date).replace(".", "");
