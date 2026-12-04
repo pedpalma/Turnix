@@ -44,6 +44,11 @@ A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o 
 - **HTTPS:** o cookie exige HTTPS, menos com `make dev`.
 - **Documentação da API:** com `make dev`, em `http://localhost:8080/swagger-ui.html`. Serve para consulta: as escritas feitas por ela são recusadas, porque vêm de outra origem.
 
+## Escala
+
+- **Feriados:** os nacionais são calculados pela API, inclusive a Sexta-feira Santa. Os estaduais, os municipais e os pontos facultativos são adicionados na tela Gerência, até o fim do próximo ano.
+- **Plantão:** uma semana por pessoa, de segunda a domingo, na ordem definida na Gerência. Mudanças valem a partir da próxima segunda-feira. Quem é desativado sai da ordem, e a única pessoa no plantão não pode ser desativada.
+
 ## Web
 
 Para desenvolver com recarga automática, com o Node 24:

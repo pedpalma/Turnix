@@ -32,6 +32,13 @@ const accounts = new Map(
 
 export const drawnPassword = "k7mp-x3qd-9vhr";
 
+export type Holiday = {
+  date: string;
+  name: string;
+  source: "NATIONAL" | "MANUAL";
+  removable: boolean;
+};
+
 type Body = Record<string, string | undefined>;
 
 /** Responde no lugar da API, com as mesmas mensagens e a sessão guardada em memória. */
@@ -48,6 +55,24 @@ export class FakeApi {
   managed: ManagedAccount[] = [
     { ...admin, active: true },
     { ...ana, active: true },
+  ];
+  /** Contas de funcionário no plantão, a começar por quem fica na próxima semana. */
+  onCall: number[] = [];
+  /** Segunda-feira em que as mudanças do plantão passam a valer. */
+  nextMonday = "2026-12-21";
+  holidays: Holiday[] = [
+    {
+      date: "2026-12-25",
+      name: "Natal",
+      source: "NATIONAL",
+      removable: false,
+    },
+    {
+      date: "2027-01-01",
+      name: "Ano Novo",
+      source: "NATIONAL",
+      removable: false,
+    },
   ];
   readonly writes: { path: string; body: Body | null }[] = [];
 
@@ -79,14 +104,14 @@ export class FakeApi {
       await route.fulfill({ status: 204 });
     } else if (path === "/auth/password") {
       await this.changePassword(route, this.account, body ?? {});
-    } else if (path.startsWith("/accounts")) {
-      await this.manageAccounts(route, this.account, path, body ?? {});
+    } else if (/^\/(accounts|on-call|holidays)/.test(path)) {
+      await this.manage(route, this.account, path, body ?? {});
     } else {
       await problem(route, 404, "NOT_FOUND", "Não encontrado.");
     }
   }
 
-  private async manageAccounts(
+  private async manage(
     route: Route,
     current: Account,
     path: string,
@@ -105,6 +130,96 @@ export class FakeApi {
       await problem(route, 403, "FORBIDDEN", "Você não tem permissão.");
       return;
     }
+    if (path.startsWith("/on-call")) {
+      await this.manageOnCall(route, body);
+    } else if (path.startsWith("/holidays")) {
+      await this.manageHolidays(route, path, body);
+    } else {
+      await this.manageAccounts(route, current, path, body);
+    }
+  }
+
+  private async manageOnCall(route: Route, body: Body) {
+    if (route.request().method() === "PUT") {
+      if (String(body.seenEmployeeIds) !== String(this.onCall)) {
+        await problem(
+          route,
+          409,
+          "ROTATION_CHANGED",
+          "A ordem do plantão mudou enquanto a tela estava aberta. Confira e tente de novo.",
+        );
+        return;
+      }
+      this.onCall = body.employeeIds as unknown as number[];
+    }
+    const team = this.managed.filter(
+      ({ role, active }) => role === "EMPLOYEE" && active,
+    );
+    await route.fulfill({
+      json: {
+        changesFrom: this.nextMonday,
+        turns: this.onCall.map((id, index) => {
+          const week = new Date(`${this.nextMonday}T00:00:00Z`);
+          week.setUTCDate(week.getUTCDate() + index * 7);
+          return {
+            employeeId: id,
+            name: this.managed.find((item) => item.id === id)?.name,
+            nextWeek: week.toISOString().slice(0, 10),
+          };
+        }),
+        available: team
+          .filter(({ id }) => !this.onCall.includes(id))
+          .map(({ id, name }) => ({ employeeId: id, name })),
+      },
+    });
+  }
+
+  private async manageHolidays(route: Route, path: string, body: Body) {
+    const request = route.request();
+    if (request.method() === "GET") {
+      const year = new URL(request.url()).searchParams.get("year") ?? "";
+      await route.fulfill({
+        json: this.holidays.filter(({ date }) => date.startsWith(year)),
+      });
+    } else if (request.method() === "DELETE") {
+      const index = this.holidays.findIndex(
+        ({ date }) => path === `/holidays/${date}`,
+      );
+      if (index < 0) {
+        await problem(route, 404, "NOT_FOUND", "Feriado não encontrado.");
+      } else {
+        this.holidays.splice(index, 1);
+        await route.fulfill({ status: 204 });
+      }
+    } else {
+      const { name = "", date = "" } = body;
+      const errors: Record<string, string> = {};
+      const existing = this.holidays.find((holiday) => holiday.date === date);
+      if (!name) errors.name = "Informe o nome.";
+      if (!date) errors.date = "Informe a data.";
+      if (existing) errors.date = `Já é feriado: ${existing.name}.`;
+      if (Object.keys(errors).length > 0) {
+        await invalid(route, errors);
+        return;
+      }
+      const holiday: Holiday = {
+        date,
+        name,
+        source: "MANUAL",
+        removable: true,
+      };
+      this.holidays.push(holiday);
+      this.holidays.sort((a, b) => a.date.localeCompare(b.date));
+      await route.fulfill({ status: 201, json: holiday });
+    }
+  }
+
+  private async manageAccounts(
+    route: Route,
+    current: Account,
+    path: string,
+    body: Body,
+  ) {
     const [, , id, action] = path.split("/");
     const method = route.request().method();
     if (!id && method === "GET") {
@@ -184,6 +299,18 @@ export class FakeApi {
         },
       });
     } else {
+      if (action === "deactivate" && this.onCall.includes(account.id)) {
+        if (this.onCall.length === 1) {
+          await problem(
+            route,
+            409,
+            "LAST_ON_CALL",
+            "Esta é a única pessoa no plantão. Inclua outra antes.",
+          );
+          return;
+        }
+        this.onCall = this.onCall.filter((other) => other !== account.id);
+      }
       if (action) {
         account.active = action === "reactivate";
       } else {

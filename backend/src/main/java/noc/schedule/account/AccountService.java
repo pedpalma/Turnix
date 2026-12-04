@@ -1,17 +1,17 @@
 package noc.schedule.account;
 
-import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
+import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.auth.SessionRepository;
-import noc.schedule.auth.UnauthenticatedException;
+import noc.schedule.oncall.OnCallService;
 import noc.schedule.web.ApiException;
+import noc.schedule.web.DisplayNames;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,13 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** Gestão de contas feita por um admin. */
 @Service
 class AccountService {
-
-	static final int MAX_NAME_LENGTH = 60;
-
-	private static final Pattern SPACES = Pattern.compile("[\\s\\p{Z}]+");
-
-	/** Caracteres de controle e invisíveis, que fariam dois nomes diferentes parecerem iguais. */
-	private static final Pattern INVISIBLE = Pattern.compile("\\p{C}");
 
 	/** Para conferir se um valor está em uso quando o registro ainda não existe. */
 	private static final long NO_ID = 0;
@@ -37,15 +30,21 @@ class AccountService {
 
 	private final SessionRepository sessions;
 
+	private final ChangeLock changeLock;
+
+	private final OnCallService onCall;
+
 	private final PasswordEncoder passwordEncoder;
 
 	private final Clock clock;
 
 	AccountService(AccountRepository accounts, EmployeeRepository employees, SessionRepository sessions,
-			PasswordEncoder passwordEncoder, Clock clock) {
+			ChangeLock changeLock, OnCallService onCall, PasswordEncoder passwordEncoder, Clock clock) {
 		this.accounts = accounts;
 		this.employees = employees;
 		this.sessions = sessions;
+		this.changeLock = changeLock;
+		this.onCall = onCall;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
 	}
@@ -59,10 +58,10 @@ class AccountService {
 	@Transactional
 	public AccountAccess create(CurrentAccount current, String rawRole, String rawUsername, String rawName,
 			String rawPassword) {
-		lockChanges(current);
+		changeLock.acquire(current);
 		Role role = parseRole(rawRole);
 		String username = normalizeUsername(rawUsername);
-		String name = normalizeName(rawName);
+		String name = DisplayNames.normalize(rawName);
 		String password = provisionalPassword(rawPassword);
 
 		Map<String, String> errors = new LinkedHashMap<>();
@@ -86,7 +85,7 @@ class AccountService {
 	public AccountResponse update(CurrentAccount current, Long id, String rawUsername, String rawName) {
 		Account account = findForChange(current, id);
 		String username = normalizeUsername(rawUsername);
-		String name = normalizeName(rawName);
+		String name = DisplayNames.normalize(rawName);
 
 		Map<String, String> errors = new LinkedHashMap<>();
 		checkName(account.getRole(), name, account.getRole() == Role.ADMIN ? NO_ID : account.getEmployee().getId(),
@@ -122,7 +121,7 @@ class AccountService {
 	}
 
 	/**
-	 * A pessoa deixa de entrar na hora e faz parte da equipe até o fim do dia. Como ninguém desativa a própria
+	 * A pessoa deixa de entrar na hora e faz parte da equipe até o fim do dia. Sai também da ordem do plantão. Como ninguém desativa a própria
 	 * conta, sempre resta um admin ativo: o que fez o pedido.
 	 */
 	@Transactional
@@ -134,10 +133,11 @@ class AccountService {
 		if (!account.isActive()) {
 			return AccountResponse.of(account);
 		}
-		account.deactivate();
 		if (account.getRole() == Role.EMPLOYEE) {
+			onCall.remove(account.getEmployee());
 			account.getEmployee().leave(LocalDate.now(clock));
 		}
+		account.deactivate();
 		sessions.deleteByAccountId(id);
 		return AccountResponse.of(account);
 	}
@@ -155,16 +155,8 @@ class AccountService {
 		return AccountResponse.of(account);
 	}
 
-	/** Confere a sessão depois de esperar a vez: a mudança anterior pode ter tirado o acesso de quem pediu esta. */
-	private void lockChanges(CurrentAccount current) {
-		accounts.lockAccountChanges();
-		if (!sessions.existsById(current.sessionId())) {
-			throw new UnauthenticatedException();
-		}
-	}
-
 	private Account findForChange(CurrentAccount current, Long id) {
-		lockChanges(current);
+		changeLock.acquire(current);
 		return accounts.findByIdForUpdate(id)
 			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Conta não encontrada."));
 	}
@@ -190,14 +182,8 @@ class AccountService {
 				errors.put("name", "A conta de admin não aparece na escala e não tem nome.");
 			}
 		}
-		else if (name.isEmpty()) {
-			errors.put("name", "Informe o nome.");
-		}
-		else if (name.length() > MAX_NAME_LENGTH) {
-			errors.put("name", "O nome é longo demais.");
-		}
-		else if (INVISIBLE.matcher(name).find()) {
-			errors.put("name", "O nome tem caracteres que não podem ser usados.");
+		else if (DisplayNames.problemWith(name) != null) {
+			errors.put("name", DisplayNames.problemWith(name));
 		}
 		else {
 			employees.findFirstByNameIgnoreCaseAndIdNot(name, ownEmployeeId)
@@ -227,14 +213,6 @@ class AccountService {
 
 	private static String normalizeUsername(String username) {
 		return username == null ? "" : Usernames.normalize(username);
-	}
-
-	private static String normalizeName(String name) {
-		if (name == null) {
-			return "";
-		}
-		// O mesmo acento pode vir de duas formas, conforme o aparelho.
-		return Normalizer.normalize(SPACES.matcher(name).replaceAll(" "), Normalizer.Form.NFC).strip();
 	}
 
 	/** Espaços nas pontas não aparecem para quem recebe a senha, então não fazem parte dela. */

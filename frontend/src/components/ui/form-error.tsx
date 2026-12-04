@@ -10,22 +10,31 @@ type FormErrorProps = {
   fields?: string[];
 };
 
-/** Mensagem geral de um formulário. Quando o erro é de campos, o foco vai para o primeiro. */
+/** Mensagem geral de um formulário. Quando o erro é de campos, o foco vai para o primeiro; senão, a tela rola até ela. */
 export function FormError({ error, fields = [] }: FormErrorProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (error) {
-      ref.current
-        ?.closest("form")
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
-        ?.focus();
+    if (!error) {
+      return;
+    }
+    const invalid = ref.current
+      ?.closest("form")
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (invalid) {
+      invalid.focus();
+    } else {
+      ref.current?.scrollIntoView({ block: "nearest" });
     }
   }, [error]);
 
   const message = error && generalMessage(error, fields);
   return (
-    <div ref={ref} role="alert" className="font-medium text-danger">
+    <div
+      ref={ref}
+      role="alert"
+      className="scroll-my-28 font-medium text-danger"
+    >
       {message && <p className="mt-4">{message}</p>}
     </div>
   );

@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -333,10 +334,12 @@ class AccountManagementTests extends AuthTestSupport {
 		Cookie other = sessionOf("other.admin");
 		List<MockHttpServletRequestBuilder> writes = List.of(
 				write(post(ACCOUNTS), "{\"role\": \"ADMIN\", \"username\": \"late.admin\"}"),
-				write(post(ACCOUNTS + "/" + adminId + "/deactivate"), ""));
+				write(post(ACCOUNTS + "/" + adminId + "/deactivate"), ""),
+				write(put("/api/v1/on-call/rotation"), "{}"), write(post("/api/v1/holidays"), "{}"),
+				write(delete("/api/v1/holidays/2027-02-09"), ""));
 		try (var executor = Executors.newFixedThreadPool(writes.size())) {
 			var results = transaction.execute(status -> {
-				accounts.lockAccountChanges();
+				accounts.lockChanges();
 				var pending = writes.stream()
 					.map(request -> executor.submit(() -> mockMvc.perform(request.cookie(other))))
 					.toList();

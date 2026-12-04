@@ -4,7 +4,11 @@ type ChoiceGroupProps<Value extends string> = {
   legend: string;
   name: string;
   options: { value: Value; label: string }[];
-  defaultValue: Value;
+  /** Sem ele, a escolha começa em defaultValue e fica com o navegador. */
+  value?: Value;
+  defaultValue?: Value;
+  /** Para quando as opções já dizem o que são. O nome continua para leitores de tela. */
+  hideLegend?: boolean;
   onValueChange?: (value: Value) => void;
 };
 
@@ -13,12 +17,16 @@ export function ChoiceGroup<Value extends string>({
   legend,
   name,
   options,
+  value: selected,
   defaultValue,
+  hideLegend,
   onValueChange,
 }: ChoiceGroupProps<Value>) {
   return (
     <fieldset>
-      <legend className="mb-1.5 font-medium">{legend}</legend>
+      <legend className={hideLegend ? "sr-only" : "mb-1.5 font-medium"}>
+        {legend}
+      </legend>
       <div className="flex flex-wrap gap-2">
         {options.map(({ value, label }) => (
           <label key={value} className="relative">
@@ -26,7 +34,9 @@ export function ChoiceGroup<Value extends string>({
               type="radio"
               name={name}
               value={value}
-              defaultChecked={value === defaultValue}
+              {...(selected === undefined
+                ? { defaultChecked: value === defaultValue }
+                : { checked: value === selected })}
               onChange={() => onValueChange?.(value)}
               className="peer absolute inset-0 size-full cursor-pointer opacity-0"
             />

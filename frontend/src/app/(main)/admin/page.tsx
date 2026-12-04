@@ -4,6 +4,8 @@ import { AdminOnly } from "@/components/admin-only";
 import { ResetOnHide } from "@/components/reset-on-hide";
 
 import { Accounts } from "./accounts";
+import { Holidays } from "./holidays";
+import { OnCallRotation } from "./on-call-rotation";
 
 export const metadata: Metadata = { title: "Gerência" };
 
@@ -12,6 +14,10 @@ export default function AdminPage() {
     <AdminOnly>
       <ResetOnHide>
         <Accounts />
+        <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
+          <OnCallRotation />
+          <Holidays />
+        </div>
       </ResetOnHide>
     </AdminOnly>
   );

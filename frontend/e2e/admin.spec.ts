@@ -70,9 +70,9 @@ test.describe("acesso à tela", () => {
     await page.getByRole("link", { name: "Gerência" }).click();
     await expect(
       page.getByText("Não foi possível falar com o servidor."),
-    ).toBeVisible();
+    ).toHaveCount(3);
     api.available = true;
-    await button(page, "Tentar de novo").click();
+    await button(page, "Tentar de novo").first().click();
     await expect(row(page, "ana.souza")).toBeVisible();
   });
 
