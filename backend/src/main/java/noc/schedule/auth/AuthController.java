@@ -81,11 +81,13 @@ class AuthController {
 							message = "A senha é longa demais.") String newPassword) {
 	}
 
-	record CurrentAccountResponse(Long id, String username, String name, Role role, boolean mustChangePassword) {
+	/** @param employeeId pessoa da escala; nulo para admin */
+	record CurrentAccountResponse(Long id, Long employeeId, String username, String name, Role role,
+			boolean mustChangePassword) {
 
 		static CurrentAccountResponse of(CurrentAccount account) {
-			return new CurrentAccountResponse(account.accountId(), account.username(), account.name(),
-					account.role(), account.mustChangePassword());
+			return new CurrentAccountResponse(account.accountId(), account.employeeId(), account.username(),
+					account.name(), account.role(), account.mustChangePassword());
 		}
 
 	}

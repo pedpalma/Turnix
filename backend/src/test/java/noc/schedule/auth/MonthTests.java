@@ -74,6 +74,79 @@ class MonthTests extends AuthTestSupport {
 	}
 
 	@Test
+	void showsTheWholeMonth() throws Exception {
+		addHoliday("2027-01-20");
+		putOnCall(ana, bia);
+		create("2026-12");
+		create("2027-01");
+		setStatus(bia, "2027-01-04", "VACATION");
+		setStatus(ana, "2027-01-05", "ABSENCE");
+
+		show(admin, "2027-01").andExpect(status().isOk())
+			.andExpect(jsonPath("$.month").value("2027-01"))
+			.andExpect(jsonPath("$.status").value("DRAFT"))
+			.andExpect(jsonPath("$.people[*].name").value(contains("Ana", "Bia")))
+			.andExpect(jsonPath("$.days.length()").value(31))
+			.andExpect(jsonPath("$.days[0].date").value("2027-01-01"))
+			.andExpect(jsonPath("$.days[0].holiday").value("Ano Novo"))
+			.andExpect(jsonPath("$.days[0].onCallEmployeeId").value(id(bia)))
+			.andExpect(jsonPath("$.days[0].assignments[*].status").value(contains("OFF", "OFF")))
+			.andExpect(jsonPath("$.days[3].holiday").isEmpty())
+			.andExpect(jsonPath("$.days[3].onCallEmployeeId").value(id(ana)))
+			.andExpect(jsonPath("$.days[3].assignments[0].employeeId").value(id(ana)))
+			.andExpect(jsonPath("$.days[3].assignments[*].status").value(contains("WORK", "VACATION")))
+			.andExpect(jsonPath("$.days[4].assignments[*].status").value(contains("ABSENCE", "WORK")))
+			.andExpect(jsonPath("$.days[19].holiday").value("Recesso"))
+			.andExpect(jsonPath("$.days[30].date").value("2027-01-31"));
+	}
+
+	@Test
+	void theMonthOnlyListsWhoIsInIt() throws Exception {
+		create("2026-12");
+		create("2027-01");
+		goTo("2026-12-22");
+		change(ana, "deactivate").andExpect(status().isOk());
+
+		show(admin, "2026-12").andExpect(jsonPath("$.people[*].name").value(contains("Ana", "Bia")))
+			.andExpect(jsonPath("$.days[21].assignments.length()").value(2))
+			.andExpect(jsonPath("$.days[22].assignments.length()").value(1))
+			.andExpect(jsonPath("$.days[22].onCallEmployeeId").isEmpty());
+		show(admin, "2027-01").andExpect(jsonPath("$.people[*].name").value(contains("Bia")));
+	}
+
+	@Test
+	void aDraftLooksLikeAMonthThatDoesNotExist() throws Exception {
+		create("2026-12");
+		Cookie employee = sessionOf("ana.lima");
+		String missing = show(employee, "2027-05").andExpect(status().isNotFound())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		String draft = show(employee, "2026-12").andExpect(status().isNotFound())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		assertThat(draft.replace("2026-12", "2027-05")).isEqualTo(missing);
+
+		publish("2026-12");
+		show(employee, "2026-12").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PUBLISHED"));
+		show(admin, "2027-05").andExpect(status().isNotFound());
+		show(admin, "+999999999-12").andExpect(status().isNotFound());
+		show(admin, "abc").andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void theMonthNeedsACompleteAccess() throws Exception {
+		create("2026-12");
+		publish("2026-12");
+		createFirstAccessEmployee("davi.luz", "Davi");
+
+		mockMvc.perform(get(MONTHS + "/2026-12")).andExpect(status().isUnauthorized());
+		show(sessionOf("davi.luz"), "2026-12").andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+	}
+
+	@Test
 	void theFirstMonthIsTheCurrentOrTheNextOne() throws Exception {
 		list(admin).andExpect(jsonPath("$.creatable").value(contains("2026-12", "2027-01")));
 		create("2027-02").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MONTH_OUT_OF_ORDER"));
@@ -304,6 +377,10 @@ class MonthTests extends AuthTestSupport {
 
 	private ResultActions list(Cookie session) throws Exception {
 		return mockMvc.perform(get(MONTHS).cookie(session)).andExpect(status().isOk());
+	}
+
+	private ResultActions show(Cookie session, String month) throws Exception {
+		return mockMvc.perform(get(MONTHS + "/" + month).cookie(session));
 	}
 
 	private ResultActions create(String month) throws Exception {
