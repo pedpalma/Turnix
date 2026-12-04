@@ -45,6 +45,22 @@ export type Holiday = {
 
 export type AssignmentStatus = "WORK" | "OFF" | "VACATION" | "ABSENCE";
 
+export type ChangeEntry = {
+  id: number;
+  createdAt: string;
+  author: { id: number; name: string } | null;
+  action: string;
+  target: string | null;
+  items: {
+    field: string;
+    person: string | null;
+    firstDate: string | null;
+    lastDate: string | null;
+    oldValue: string | null;
+    newValue: string | null;
+  }[];
+};
+
 type Body = Record<string, string | undefined>;
 
 /** Responde no lugar da API, com as mesmas mensagens e a sessão guardada em memória. */
@@ -86,6 +102,8 @@ export class FakeApi {
   assignments: Record<string, Record<number, AssignmentStatus | null>> = {};
   /** Funcionário de plantão, por segunda-feira. */
   onCallWeeks: Record<string, number> = {};
+  /** Histórico que a conta atual pode ver, do mais recente para o mais antigo. */
+  changes: ChangeEntry[] = [];
   readonly writes: { path: string; body: Body | null }[] = [];
 
   async install(page: Page) {
@@ -116,6 +134,8 @@ export class FakeApi {
       await route.fulfill({ status: 204 });
     } else if (path === "/auth/password") {
       await this.changePassword(route, this.account, body ?? {});
+    } else if (path === "/change-log" && !this.account.mustChangePassword) {
+      await this.showChanges(route);
     } else if (
       path.startsWith("/months") &&
       request.method() === "GET" &&
@@ -243,6 +263,28 @@ export class FakeApi {
         ...month,
         people: team.map(({ id, name }) => ({ employeeId: id, name })),
         days,
+      },
+    });
+  }
+
+  private async showChanges(route: Route) {
+    const pageSize = 20;
+    const query = new URL(route.request().url()).searchParams;
+    const account = query.get("account");
+    const end = Number(query.get("page")) * pageSize;
+    const found = this.changes.filter(
+      ({ author }) => !account || author?.id === Number(account),
+    );
+    const authors = new Map(
+      this.changes.flatMap(({ author }) =>
+        author ? [[author.id, author] as const] : [],
+      ),
+    );
+    await route.fulfill({
+      json: {
+        entries: found.slice(end - pageSize, end),
+        hasMore: found.length > end,
+        authors: [...authors.values()],
       },
     });
   }

@@ -30,9 +30,53 @@ export function formatShortMonth(date: string) {
 
 const shortMonth = formatter({ month: "short" });
 
+/** "31 jan" */
+export function formatShortDay(date: string) {
+  return `${Number(date.slice(8))} ${formatShortMonth(date)}`;
+}
+
 /** Dia seguinte, no mesmo formato. */
 export function nextDay(date: string) {
   const next = new Date(`${date}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString().slice(0, 10);
+}
+
+/**
+ * "31 de janeiro", "4 a 10 de janeiro" ou "28 de dezembro de 2029 a 3 de janeiro de 2030"
+ *
+ * @param currentYear ano que não precisa aparecer, como "2030"
+ */
+export function formatPeriod(first: string, last: string, currentYear: string) {
+  const [firstYear, lastYear] = [first.slice(0, 4), last.slice(0, 4)];
+  if (firstYear !== lastYear) {
+    return `${formatDay(first)} de ${firstYear} a ${formatDay(last)} de ${lastYear}`;
+  }
+  const isSameMonth = first.slice(0, 7) === last.slice(0, 7);
+  const start = isSameMonth ? Number(first.slice(8)) : formatDay(first);
+  return (
+    (first === last ? "" : `${start} a `) +
+    formatDay(last) +
+    (lastYear === currentYear ? "" : ` de ${lastYear}`)
+  );
+}
+
+const instantDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+});
+
+/** Data em São Paulo de um instante, como "2030-01-31". */
+export function dateOf(instant: string | Date) {
+  return instantDate.format(new Date(instant));
+}
+
+const instantTime = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** "09:05", em São Paulo */
+export function timeOf(instant: string) {
+  return instantTime.format(new Date(instant));
 }
