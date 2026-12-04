@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ChoiceGroup } from "@/components/ui/choice-group";
 import {
   Dialog,
   DialogActions,
@@ -68,6 +69,15 @@ export default function CatalogPage() {
             name="name"
             defaultValue="Ana"
             error="Já existe uma pessoa com este nome."
+          />
+          <ChoiceGroup
+            legend="Tipo de conta"
+            name="role"
+            defaultValue="EMPLOYEE"
+            options={[
+              { value: "EMPLOYEE", label: "Funcionário" },
+              { value: "ADMIN", label: "Administrador" },
+            ]}
           />
         </div>
       </Panel>
