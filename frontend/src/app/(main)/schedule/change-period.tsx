@@ -9,7 +9,7 @@ import { Field } from "@/components/ui/field";
 import { fieldErrors } from "@/components/ui/form-error";
 import { SelectRow } from "@/components/ui/select";
 import { Warnings } from "@/components/ui/warnings";
-import { addDays } from "@/lib/dates";
+import { addDays, formatMonth, nextDay } from "@/lib/dates";
 import {
   useChangePeriod,
   useDaysOf,
@@ -17,7 +17,7 @@ import {
   type PeriodStatus,
   type Person,
 } from "@/lib/months";
-import { isSpecial } from "@/lib/schedule";
+import { isSpecial, joinNames } from "@/lib/schedule";
 import { describeEmpty, describeOnCallAway, emptyDates } from "@/lib/warnings";
 
 type ChangePeriodProps = {
@@ -26,6 +26,7 @@ type ChangePeriodProps = {
   people: Person[];
   defaultPerson: number | null;
   defaultDate: string;
+  today: string;
 };
 
 export function ChangePeriod(props: ChangePeriodProps) {
@@ -50,10 +51,11 @@ function PeriodForm({
   people,
   defaultPerson,
   defaultDate,
+  today,
   onSaved,
 }: ChangePeriodProps & { onSaved: () => void }) {
   const min = `${months[0]}-01`;
-  const max = lastDayOf(months.at(-1)!);
+  const lastCreated = lastDayOf(months.at(-1)!);
   const [employeeId, setEmployeeId] = useState(
     defaultPerson ?? people[0].employeeId,
   );
@@ -61,8 +63,17 @@ function PeriodForm({
   const [firstDate, setFirstDate] = useState(defaultDate);
   const [lastDate, setLastDate] = useState(() => {
     const week = addDays(defaultDate, 6);
-    return week < max ? week : max;
+    return week < lastCreated ? week : lastCreated;
   });
+  // Férias e ausências criam os meses que faltam, até o fim do próximo ano.
+  const max =
+    status === "STANDARD"
+      ? lastCreated
+      : `${Number(today.slice(0, 4)) + 1}-12-31`;
+  const missingMonths =
+    lastDate <= max && firstDate <= lastDate
+      ? monthsBetween(lastCreated, lastDate)
+      : [];
   const change = useChangePeriod();
   const fields = fieldErrors(change.error);
 
@@ -143,6 +154,13 @@ function PeriodForm({
           error={fields.lastDate}
         />
       </div>
+      <div role="status">
+        {missingMonths.length > 0 && (
+          <p className="text-muted-foreground">
+            {describeMissing(missingMonths)}
+          </p>
+        )}
+      </div>
       <Warnings
         check={isError ? "failed" : isPending ? "pending" : "done"}
         messages={warningsFor(
@@ -187,6 +205,26 @@ function warningsFor(
       () => name,
     ),
   ];
+}
+
+/** Meses depois do que tem a primeira data, até o da segunda. */
+function monthsBetween(first: string, last: string) {
+  const months: string[] = [];
+  let date = nextDay(first);
+  while (date <= last) {
+    months.push(date.slice(0, 7));
+    date = nextDay(lastDayOf(date.slice(0, 7)));
+  }
+  return months;
+}
+
+function describeMissing(months: string[]) {
+  const names = joinNames(months.map(formatMonth));
+  const text =
+    months.length === 1
+      ? "ainda não existe e será criado em rascunho."
+      : "ainda não existem e serão criados em rascunho.";
+  return `${names[0].toUpperCase()}${names.slice(1)} ${text}`;
 }
 
 function lastDayOf(month: string) {

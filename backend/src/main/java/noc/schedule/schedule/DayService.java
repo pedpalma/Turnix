@@ -1,6 +1,7 @@
 package noc.schedule.schedule;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,13 +43,17 @@ class DayService {
 
 	private final MonthReader reader;
 
+	private final MonthService months;
+
 	private final ChangeLock changeLock;
 
 	private final ChangeLog changeLog;
 
-	DayService(ScheduleDays days, MonthReader reader, ChangeLock changeLock, ChangeLog changeLog) {
+	DayService(ScheduleDays days, MonthReader reader, MonthService months, ChangeLock changeLock,
+			ChangeLog changeLog) {
 		this.days = days;
 		this.reader = reader;
+		this.months = months;
 		this.changeLock = changeLock;
 		this.changeLog = changeLog;
 	}
@@ -92,7 +97,10 @@ class DayService {
 		changeLog.record(current.accountId(), ChangeAction.SPECIAL_DAYS_CHANGED, changes);
 	}
 
-	/** Muda a situação de uma pessoa entre duas datas, inclusive nos fins de semana e feriados. */
+	/**
+	 * Muda a situação de uma pessoa entre duas datas, inclusive nos fins de semana e feriados. Férias e ausências criam
+	 * em rascunho os meses que faltam.
+	 */
 	@Transactional
 	public void changePeriod(CurrentAccount current, PeriodChange request) {
 		changeLock.acquire(current);
@@ -102,7 +110,11 @@ class DayService {
 		if (request.status() == null) {
 			throw ApiException.invalidField("status", "Escolha a situação.");
 		}
-		checkPeriod(request.firstDate(), request.lastDate());
+		boolean createsMonths = request.status() != PeriodStatus.STANDARD;
+		checkPeriod(request.firstDate(), request.lastDate(), createsMonths);
+		if (createsMonths) {
+			months.createUntil(current, YearMonth.from(request.lastDate()));
+		}
 		List<LocalDate> dates = reader.days(request.firstDate(), request.lastDate())
 			.stream()
 			.filter(day -> day.assignments()
@@ -200,7 +212,7 @@ class DayService {
 		return note.isEmpty() ? null : note;
 	}
 
-	private void checkPeriod(LocalDate first, LocalDate last) {
+	private void checkPeriod(LocalDate first, LocalDate last, boolean createsMonths) {
 		if (first == null) {
 			throw ApiException.invalidField("firstDate", "Informe a data.");
 		}
@@ -210,12 +222,13 @@ class DayService {
 		if (last.isBefore(first)) {
 			throw ApiException.invalidField("lastDate", "A data final vem antes da inicial.");
 		}
+		LocalDate min = days.firstDay()
+			.orElseThrow(() -> ApiException.invalidField("firstDate", "Crie um mês antes."));
+		LocalDate max = createsMonths ? months.lastCreatableDay() : days.lastDay().orElseThrow();
 		for (Map.Entry<String, LocalDate> date : List.of(Map.entry("firstDate", first), Map.entry("lastDate", last))) {
-			if (!isCreated(date.getValue())) {
-				throw ApiException.invalidField(date.getKey(), days.lastDay()
-					.map(lastDay -> "Escolha uma data entre " + DAY.format(days.firstDay().orElseThrow()) + " e "
-							+ DAY.format(lastDay) + ".")
-					.orElse("Crie um mês antes."));
+			if (date.getValue().isBefore(min) || date.getValue().isAfter(max)) {
+				throw ApiException.invalidField(date.getKey(),
+						"Escolha uma data entre " + DAY.format(min) + " e " + DAY.format(max) + ".");
 			}
 		}
 	}
