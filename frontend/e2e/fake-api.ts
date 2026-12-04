@@ -1,13 +1,17 @@
 import type { Page, Route } from "@playwright/test";
 
 export type Account = {
+  id: number;
   username: string;
   name: string | null;
   role: "ADMIN" | "EMPLOYEE";
   mustChangePassword: boolean;
 };
 
+export type ManagedAccount = Account & { active: boolean };
+
 export const ana: Account = {
+  id: 2,
   username: "ana.souza",
   name: "Ana",
   role: "EMPLOYEE",
@@ -15,6 +19,7 @@ export const ana: Account = {
 };
 
 export const admin: Account = {
+  id: 1,
   username: "admin",
   name: null,
   role: "ADMIN",
@@ -24,6 +29,8 @@ export const admin: Account = {
 const accounts = new Map(
   [ana, admin].map((account) => [account.username, account]),
 );
+
+export const drawnPassword = "k7mp-x3qd-9vhr";
 
 type Body = Record<string, string | undefined>;
 
@@ -36,6 +43,12 @@ export class FakeApi {
   /** Responde às escritas como se o admin tivesse recriado a senha. */
   resetElsewhere = false;
   password = "senha-da-ana";
+  /** Segura as respostas às escritas até a promessa terminar. */
+  writeDelay: Promise<void> | null = null;
+  managed: ManagedAccount[] = [
+    { ...admin, active: true },
+    { ...ana, active: true },
+  ];
   readonly writes: { path: string; body: Body | null }[] = [];
 
   async install(page: Page) {
@@ -52,6 +65,7 @@ export class FakeApi {
     const body = request.postDataJSON() as Body | null;
     if (request.method() !== "GET") {
       this.writes.push({ path, body });
+      await this.writeDelay;
     }
 
     if (path === "/auth/login") {
@@ -65,8 +79,120 @@ export class FakeApi {
       await route.fulfill({ status: 204 });
     } else if (path === "/auth/password") {
       await this.changePassword(route, this.account, body ?? {});
+    } else if (path.startsWith("/accounts")) {
+      await this.manageAccounts(route, this.account, path, body ?? {});
     } else {
       await problem(route, 404, "NOT_FOUND", "Não encontrado.");
+    }
+  }
+
+  private async manageAccounts(
+    route: Route,
+    current: Account,
+    path: string,
+    body: Body,
+  ) {
+    if (current.mustChangePassword) {
+      await problem(
+        route,
+        403,
+        "PASSWORD_CHANGE_REQUIRED",
+        "Crie a sua senha para continuar.",
+      );
+      return;
+    }
+    if (current.role !== "ADMIN") {
+      await problem(route, 403, "FORBIDDEN", "Você não tem permissão.");
+      return;
+    }
+    const [, , id, action] = path.split("/");
+    const method = route.request().method();
+    if (!id && method === "GET") {
+      const sorted = [...this.managed].sort(
+        (a, b) => Number(b.active) - Number(a.active) || a.id - b.id,
+      );
+      await route.fulfill({ json: sorted });
+      return;
+    }
+
+    const account = this.managed.find((item) => item.id === Number(id));
+    if (id && !account) {
+      await problem(route, 404, "NOT_FOUND", "Conta não encontrada.");
+      return;
+    }
+    const { username = "", name = null, provisionalPassword } = body;
+    if (!action) {
+      const errors: Record<string, string> = {};
+      if ((account?.role ?? body.role) === "EMPLOYEE" && !name) {
+        errors.name = "Informe o nome.";
+      }
+      if (!username) {
+        errors.username = "Informe o usuário.";
+      } else if (
+        this.managed.some(
+          (item) => item !== account && item.username === username,
+        )
+      ) {
+        errors.username = `O usuário ${username} já existe.`;
+      }
+      if (Object.keys(errors).length > 0) {
+        await invalid(route, errors);
+        return;
+      }
+    }
+    if (
+      (!account || action === "password") &&
+      provisionalPassword &&
+      provisionalPassword.length < 8
+    ) {
+      await invalid(route, {
+        provisionalPassword: "Use pelo menos 8 caracteres.",
+      });
+      return;
+    }
+
+    if (!account) {
+      const created: ManagedAccount = {
+        id: this.managed.length + 1,
+        username,
+        name,
+        role: body.role as Account["role"],
+        active: true,
+        mustChangePassword: true,
+      };
+      this.managed.push(created);
+      await route.fulfill({
+        status: 201,
+        json: {
+          account: created,
+          provisionalPassword: provisionalPassword || drawnPassword,
+        },
+      });
+    } else if (action === "password" && !account.active) {
+      await problem(
+        route,
+        409,
+        "ACCOUNT_INACTIVE",
+        "Reative a conta antes de criar outra senha.",
+      );
+    } else if (action === "password") {
+      account.mustChangePassword = true;
+      await route.fulfill({
+        json: {
+          account,
+          provisionalPassword: provisionalPassword || drawnPassword,
+        },
+      });
+    } else {
+      if (action) {
+        account.active = action === "reactivate";
+      } else {
+        if (account.id === current.id) {
+          current.username = username;
+        }
+        Object.assign(account, { username, name });
+      }
+      await route.fulfill({ json: account });
     }
   }
 

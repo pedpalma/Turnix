@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
+import { Toaster } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { handleSessionError } from "@/lib/session";
 
@@ -40,5 +41,10 @@ function createQueryClient() {
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(createQueryClient);
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      {children}
+      <Toaster />
+    </QueryClientProvider>
+  );
 }

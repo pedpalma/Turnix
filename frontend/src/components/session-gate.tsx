@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, use, useEffect, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Loading, LoadError } from "@/components/loading";
 import { useSession, type Account } from "@/lib/session";
 
 type Status = "signed-out" | "password-pending" | "active";
@@ -53,29 +53,18 @@ export function SessionGate({ allow, children }: SessionGateProps) {
 
   if (account === undefined && errorUpdateCount > 0) {
     return (
-      <div className="m-auto grid max-w-100 justify-items-center gap-4 p-6 text-center">
-        <p role="alert">
-          Não foi possível falar com o servidor. Tente de novo em instantes.
-        </p>
-        <Button onClick={() => refetch({ cancelRefetch: false })}>
-          {isFetching ? "Tentando…" : "Tentar de novo"}
-        </Button>
-      </div>
+      <LoadError
+        isRetrying={isFetching}
+        onRetry={() => refetch({ cancelRefetch: false })}
+      />
     );
   }
   if (account === undefined || redirectTo) {
-    return (
-      <p
-        role="status"
-        className="m-auto animate-appear-late p-6 text-center text-muted-foreground"
-      >
-        Carregando…
-      </p>
-    );
+    return <Loading />;
   }
   // A chave recria a tela se a conta mudar, para nada digitado por uma passar para a outra.
   return (
-    <AccountContext key={account?.username} value={account}>
+    <AccountContext key={account?.id} value={account}>
       {children}
     </AccountContext>
   );

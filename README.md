@@ -38,7 +38,7 @@ A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o 
 ## Acesso
 
 - **Primeira conta:** com o banco no ar, crie um admin com `make admin-create`. A senha provisória aparece uma única vez e precisa ser trocada no primeiro acesso.
-- **Demais contas:** um admin cria pela API, em `/api/v1/accounts`, com a mesma regra da senha provisória. Contas não são apagadas, só desativadas. Sempre resta um admin ativo.
+- **Demais contas:** um admin cria na tela Gerência, com a mesma regra da senha provisória. Contas não são apagadas, só desativadas. Sempre resta um admin ativo.
 - **Sessão:** fica em um cookie que só o navegador lê e termina depois de 30 dias sem uso.
 - **Origem:** a API só aceita escritas vindas do endereço em `APP_ORIGIN`. Na publicação, defina o endereço real do site.
 - **HTTPS:** o cookie exige HTTPS, menos com `make dev`.
