@@ -108,6 +108,18 @@ export class FakeApi {
   versions: Record<string, number> = {};
   /** Histórico que a conta atual pode ver, do mais recente para o mais antigo. */
   changes: ChangeEntry[] = [];
+  /** Resposta do Início. */
+  dashboard: Record<string, unknown> = {
+    today: "2026-12-17",
+    people: [],
+    days: [],
+    onCall: null,
+    nextSpecialDays: [],
+    nextOff: null,
+    ownOnCallFrom: null,
+    holidays: [],
+    warnings: [],
+  };
   readonly writes: { path: string; body: Body | null }[] = [];
 
   async install(page: Page) {
@@ -138,6 +150,8 @@ export class FakeApi {
       await route.fulfill({ status: 204 });
     } else if (path === "/auth/password") {
       await this.changePassword(route, this.account, body ?? {});
+    } else if (path === "/dashboard" && !this.account.mustChangePassword) {
+      await route.fulfill({ json: this.dashboard });
     } else if (path === "/change-log" && !this.account.mustChangePassword) {
       await this.showChanges(route);
     } else if (

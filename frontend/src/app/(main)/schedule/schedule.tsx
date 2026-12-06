@@ -97,8 +97,17 @@ function MonthView({ months, current, today }: MonthViewProps) {
   // Pessoa escolhida no filtro, ou null para a equipe toda.
   const [chosenPerson, setChosenPerson] = useState<number | null>(null);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
-  // O Next mantém a página montada ao sair dela. Quem volta começa pelo dia de hoje.
+  // O Next mantém a página montada ao sair dela. Quem volta começa pelo dia de hoje, ou pelo do endereço.
   useEffect(() => () => setChosenDate(null), []);
+  const requestedDay = useSearchParams().get("day");
+  const [shownRequest, setShownRequest] = useState<string | null>(null);
+  if (requestedDay !== shownRequest) {
+    setShownRequest(requestedDay);
+    if (requestedDay) {
+      setChosenDate(requestedDay);
+      setView("month");
+    }
+  }
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusFallback = useFocusFallback(headingRef);
 
