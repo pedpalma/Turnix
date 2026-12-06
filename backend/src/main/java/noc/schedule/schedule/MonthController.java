@@ -1,14 +1,21 @@
 package noc.schedule.schedule;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.YearMonth;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.schedule.MonthService.MonthDetailsResponse;
 import noc.schedule.schedule.MonthService.MonthResponse;
 import noc.schedule.schedule.MonthService.MonthsResponse;
+import noc.schedule.schedule.MonthService.Spreadsheet;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +47,23 @@ class MonthController {
 	@GetMapping("/{month}")
 	MonthDetailsResponse find(@AuthenticationPrincipal CurrentAccount current, @PathVariable YearMonth month) {
 		return monthService.find(current, month);
+	}
+
+	@Operation(summary = "Baixa a planilha do mês",
+			description = "Arquivo .xlsx com a escala, o plantão e os fins de semana e feriados. Segue as regras de "
+					+ "acesso da consulta do mês.")
+	@ApiResponse(responseCode = "200",
+			content = @Content(mediaType = MonthSpreadsheet.CONTENT_TYPE,
+					schema = @Schema(type = "string", format = "binary")))
+	@GetMapping("/{month}/spreadsheet")
+	ResponseEntity<byte[]> spreadsheet(@AuthenticationPrincipal CurrentAccount current,
+			@PathVariable YearMonth month) {
+		Spreadsheet spreadsheet = monthService.spreadsheet(current, month);
+		return ResponseEntity.ok()
+			.contentType(MediaType.parseMediaType(MonthSpreadsheet.CONTENT_TYPE))
+			.header(HttpHeaders.CONTENT_DISPOSITION,
+					ContentDisposition.attachment().filename(spreadsheet.fileName()).build().toString())
+			.body(spreadsheet.content());
 	}
 
 	@Operation(summary = "Cria um mês em rascunho, só para admin",

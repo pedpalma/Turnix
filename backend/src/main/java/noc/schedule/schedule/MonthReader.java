@@ -2,6 +2,7 @@ package noc.schedule.schedule;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -35,6 +36,19 @@ class MonthReader {
 			.param("last", last)
 			.query(Person.class)
 			.list();
+	}
+
+	/** Nomes na escala, inclusive de quem já saiu dela. */
+	Map<Long, String> names(Collection<Long> employeeIds) {
+		if (employeeIds.isEmpty()) {
+			return Map.of();
+		}
+		return jdbc.sql("select id, name from employee where id in (:ids)")
+			.param("ids", employeeIds)
+			.query((row, number) -> Map.entry(row.getLong("id"), row.getString("name")))
+			.list()
+			.stream()
+			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 	}
 
 	List<Day> days(YearMonth month) {
