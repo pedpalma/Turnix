@@ -34,6 +34,9 @@ const accounts = new Map(
   [ana, admin].map((account) => [account.username, account]),
 );
 
+/** Conteúdo do backup que a API simulada gera e aceita. */
+export const backupFile = "-- backup de teste\n";
+
 export const drawnPassword = "k7mp-x3qd-9vhr";
 
 export type Holiday = {
@@ -121,6 +124,12 @@ export class FakeApi {
     warnings: [],
   };
   readonly writes: { path: string; body: Body | null }[] = [];
+  /** Se o próximo arquivo enviado passa na conferência. */
+  backupValid = true;
+  /** Erros por campo das próximas restaurações, em ordem. */
+  restoreErrors: Record<string, string>[] = [];
+  /** Corpo dos formulários enviados ao backup. No WebKit, vem sem o conteúdo do arquivo. */
+  readonly backupForms: (string | null)[] = [];
 
   async install(page: Page) {
     await page.route("**/api/v1/**", (route) => this.handle(route));
@@ -133,7 +142,10 @@ export class FakeApi {
       await route.fulfill({ status: 502, body: "<h1>Bad Gateway</h1>" });
       return;
     }
-    const body = request.postDataJSON() as Body | null;
+    const isForm = (request.headers()["content-type"] ?? "").startsWith(
+      "multipart/form-data",
+    );
+    const body = isForm ? null : (request.postDataJSON() as Body | null);
     if (request.method() !== "GET") {
       this.writes.push({ path, body });
       await this.writeDelay;
@@ -161,7 +173,9 @@ export class FakeApi {
     ) {
       await this.showMonths(route, this.account, path);
     } else if (
-      /^\/(accounts|on-call|holidays|months|days|assignments)/.test(path)
+      /^\/(accounts|on-call|holidays|months|days|assignments|backups)/.test(
+        path,
+      )
     ) {
       await this.manage(route, this.account, path, body ?? {});
     } else {
@@ -200,8 +214,48 @@ export class FakeApi {
       await this.changePeriod(route, body);
     } else if (path.startsWith("/holidays")) {
       await this.manageHolidays(route, path, body);
+    } else if (path.startsWith("/backups")) {
+      await this.manageBackups(route, path);
     } else {
       await this.manageAccounts(route, current, path, body);
+    }
+  }
+
+  private async manageBackups(route: Route, path: string) {
+    if (path === "/backups") {
+      await route.fulfill({
+        contentType: "application/sql;charset=UTF-8",
+        headers: {
+          "Content-Disposition":
+            'attachment; filename="escala-backup-2026-12-17-1200.sql"',
+        },
+        body: backupFile,
+      });
+      return;
+    }
+    this.backupForms.push(route.request().postData());
+    const errors = path === "/backups/restore" && this.restoreErrors.shift();
+    if (!this.backupValid) {
+      await problem(
+        route,
+        400,
+        "BACKUP_INVALID",
+        "Este arquivo não é um backup válido ou foi alterado. Nada mudou no sistema.",
+      );
+    } else if (path === "/backups/verify") {
+      await route.fulfill({
+        json: {
+          createdAt: "2026-12-17T15:00:00Z",
+          accounts: 3,
+          months: 1,
+          changes: 12,
+        },
+      });
+    } else if (errors) {
+      await invalid(route, errors);
+    } else {
+      this.account = null;
+      await route.fulfill({ status: 204 });
     }
   }
 

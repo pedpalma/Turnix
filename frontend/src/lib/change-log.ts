@@ -13,7 +13,8 @@ export type ChangeItem = {
     | "LEFT"
     | "STATUS"
     | "ON_CALL"
-    | "NOTE";
+    | "NOTE"
+    | "BACKUP";
   /** Nome na escala, nas mudanças de situação. */
   person: string | null;
   /** A mudança vale para todos os dias entre as duas datas. Nulas no que não tem data. */
@@ -49,7 +50,9 @@ export type ChangeEntry = {
     | "VACATION_ADDED"
     | "ABSENCE_ADDED"
     | "STANDARD_RESTORED"
-    | "SPECIAL_DAYS_CHANGED";
+    | "SPECIAL_DAYS_CHANGED"
+    | "BACKUP_CREATED"
+    | "BACKUP_RESTORED";
   /** Conta que foi mudada, nas ações de gestão de contas. */
   target: string | null;
   items: ChangeItem[];
