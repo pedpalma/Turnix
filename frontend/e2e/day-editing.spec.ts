@@ -202,6 +202,47 @@ test("lança férias que atravessam o mês, com os avisos do período", async ({
   });
 });
 
+test("férias que passam do último mês criam os que faltam em rascunho", async ({
+  page,
+  api,
+}) => {
+  await page.goto("/schedule?month=2027-01");
+  await day(page, "18 de janeiro").click();
+  await button(page, "Lançar férias").click();
+  const dialog = page.getByRole("dialog");
+  const last = dialog.getByLabel("Até", { exact: true });
+  await expect(last).toHaveAttribute("max", "2027-12-31");
+  await expect(dialog.getByText("em rascunho")).toHaveCount(0);
+  await last.fill("2027-03-02");
+  await expect(
+    dialog.getByText(
+      "Fevereiro de 2027 e março de 2027 ainda não existem e serão criados em rascunho.",
+    ),
+  ).toBeVisible();
+  await choice(page, "Situação").selectOption("Voltar ao padrão");
+  await expect(last).toHaveAttribute("max", "2027-01-31");
+  await expect(dialog.getByText("em rascunho")).toHaveCount(0);
+  await choice(page, "Situação").selectOption("Férias");
+  await last.fill("2027-02-18");
+  await expect(
+    dialog.getByText(
+      "Fevereiro de 2027 ainda não existe e será criado em rascunho.",
+    ),
+  ).toBeVisible();
+  await button(page, "Lançar").click();
+
+  await expect(page.getByText("Férias lançadas.")).toBeVisible();
+  expect(api.writes[0].body).toMatchObject({
+    firstDate: "2027-01-18",
+    lastDate: "2027-02-18",
+  });
+  await button(page, "Próximo mês").click();
+  await expect(day(page, "18 de fevereiro")).toHaveAccessibleName(/Fora: Ana$/);
+  await expect(day(page, "19 de fevereiro")).toHaveAccessibleName(
+    /Todos trabalham$/,
+  );
+});
+
 test("volta ao padrão a pessoa escolhida no filtro", async ({ page, api }) => {
   api.assignments["2026-12-21"] = { 4: "ABSENCE" };
   await page.goto("/schedule");

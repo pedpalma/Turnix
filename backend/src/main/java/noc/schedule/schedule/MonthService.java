@@ -3,6 +3,8 @@ package noc.schedule.schedule;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.Month;
+import java.time.Year;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
@@ -23,6 +25,7 @@ import noc.schedule.web.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Meses da escala, criados e publicados em ordem. */
@@ -91,11 +94,32 @@ class MonthService {
 			throw new ApiException(HttpStatus.CONFLICT, "MONTH_OUT_OF_ORDER",
 					"Os meses são criados em ordem. Confira a lista e tente de novo.");
 		}
+		return MonthResponse.of(createDraft(current, month));
+	}
+
+	/**
+	 * Cria em rascunho os meses que faltam até o informado. Quem chama precisa ter a trava das mudanças, e já haver um
+	 * mês.
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void createUntil(CurrentAccount current, YearMonth last) {
+		YearMonth next = months.findAllByOrderByFirstDay().getLast().getMonth().plusMonths(1);
+		for (; !next.isAfter(last); next = next.plusMonths(1)) {
+			createDraft(current, next);
+		}
+	}
+
+	/** Último dia que pode ser criado: o fim do próximo ano. */
+	LocalDate lastCreatableDay() {
+		return LocalDate.of(Year.now(clock).getValue() + 1, Month.DECEMBER, 31);
+	}
+
+	private ScheduleMonth createDraft(CurrentAccount current, YearMonth month) {
 		ScheduleMonth created = months.save(new ScheduleMonth(month));
 		days.create(month.atDay(1), month.atEndOfMonth());
 		fillOnCall(month);
 		recordStatus(current, ChangeAction.MONTH_CREATED, month, null, MonthStatus.DRAFT);
-		return MonthResponse.of(created);
+		return created;
 	}
 
 	@Transactional
@@ -145,7 +169,7 @@ class MonthService {
 			return List.of(current, current.plusMonths(1));
 		}
 		YearMonth next = existing.getLast().getMonth().plusMonths(1);
-		return next.getYear() > current.getYear() + 1 ? List.of() : List.of(next);
+		return next.atDay(1).isAfter(lastCreatableDay()) ? List.of() : List.of(next);
 	}
 
 	private void fillOnCall(YearMonth month) {

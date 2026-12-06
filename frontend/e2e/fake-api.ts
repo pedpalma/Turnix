@@ -400,6 +400,10 @@ export class FakeApi {
     }
     const date = new Date(`${firstDate}T00:00:00Z`);
     while (date.toISOString().slice(0, 10) <= lastDate!) {
+      const month = date.toISOString().slice(0, 7);
+      if (!this.months.some((item) => item.month === month)) {
+        this.months.push({ month, status: "DRAFT" });
+      }
       const day = (this.assignments[date.toISOString().slice(0, 10)] ??= {});
       if (status === "STANDARD") {
         delete day[Number(employeeId)];

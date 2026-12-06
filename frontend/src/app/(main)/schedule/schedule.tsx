@@ -211,6 +211,7 @@ function MonthView({ months, current, today }: MonthViewProps) {
               people={month.people}
               defaultPerson={person}
               defaultDate={day.date}
+              today={today}
             />
           )}
         </div>

@@ -288,6 +288,36 @@ class DayEditingTests extends AuthTestSupport {
 	}
 
 	@Test
+	void aVacationCreatesTheMissingMonthsAsDrafts() throws Exception {
+		change(post(PERIOD), period(ana, "VACATION", "2027-01-18", "2027-03-02"));
+
+		assertThat(jdbc.queryForList("select status from schedule_month order by first_day", String.class))
+			.containsExactly("PUBLISHED", "DRAFT", "DRAFT", "DRAFT");
+		assertThat(count("schedule_day where date >= '2027-02-01'")).isEqualTo(28 + 31);
+		assertThat(count("assignment where status = 'VACATION'")).isEqualTo(14 + 28 + 2);
+		assertThat(statusOf(ana, "2027-03-03")).isEqualTo("WORK");
+		assertThat(statusOf(bia, "2027-02-01")).isEqualTo("WORK");
+		assertThat(onCall("2027-02-01", "2027-03-31")).doesNotContainNull();
+		log(admin).andExpect(jsonPath("$.entries[*].action")
+			.value(contains("VACATION_ADDED", "MONTH_CREATED", "MONTH_CREATED")));
+		log(employee).andExpect(jsonPath("$.entries").value(empty()));
+		mockMvc.perform(get("/api/v1/months/2027-02").cookie(employee)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void aRefusedPeriodDoesNotCreateMonths() throws Exception {
+		change(post("/api/v1/accounts/" + caio.getId() + "/deactivate"), "");
+		mockMvc.perform(write(post(PERIOD), period(caio, "VACATION", "2027-02-01", "2027-02-10")).cookie(admin))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.employeeId").exists());
+		mockMvc.perform(write(post(PERIOD), period(ana, "STANDARD", "2027-01-18", "2027-02-10")).cookie(admin))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.lastDate").value(containsString("31 de janeiro de 2027")));
+		assertThat(count("schedule_month")).isEqualTo(2);
+		assertThat(count("schedule_day where date >= '2027-02-01'")).isZero();
+	}
+
+	@Test
 	void aPeriodSkipsTheDaysOutsideTheTeam() throws Exception {
 		change(post("/api/v1/accounts/" + caio.getId() + "/deactivate"), "");
 
@@ -301,7 +331,7 @@ class DayEditingTests extends AuthTestSupport {
 	@ParameterizedTest
 	@CsvSource(nullValues = "null", value = { "null, 2026-12-20, firstDate", "2026-12-20, null, lastDate",
 			"2026-12-20, 2026-12-19, lastDate", "2026-11-30, 2026-12-19, firstDate",
-			"2026-12-20, 2027-02-01, lastDate", "2026-12-20, +999999999-12-31, lastDate" })
+			"2026-12-20, 2028-01-01, lastDate", "2026-12-20, +999999999-12-31, lastDate" })
 	void refusesAnInvalidPeriod(String first, String last, String field) throws Exception {
 		mockMvc.perform(write(post(PERIOD), period(ana, "VACATION", first, last)).cookie(admin))
 			.andExpect(status().isBadRequest())
@@ -320,7 +350,7 @@ class DayEditingTests extends AuthTestSupport {
 			.andExpect(status().isBadRequest());
 		mockMvc.perform(write(post(PERIOD), period(ana, "VACATION", "2026-11-01", "2026-12-21")).cookie(admin))
 			.andExpect(jsonPath("$.errors.firstDate")
-				.value(containsString("entre 1 de dezembro de 2026 e 31 de janeiro de 2027")));
+				.value(containsString("entre 1 de dezembro de 2026 e 31 de dezembro de 2027")));
 	}
 
 	@Test
