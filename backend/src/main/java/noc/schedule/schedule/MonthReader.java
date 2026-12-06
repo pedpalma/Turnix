@@ -24,10 +24,15 @@ class MonthReader {
 
 	/** Quem aparece na escala do mês, em ordem alfabética. */
 	List<Person> people(YearMonth month) {
+		return people(month.atDay(1), month.atEndOfMonth());
+	}
+
+	/** Quem aparece na escala entre duas datas, em ordem alfabética. */
+	List<Person> people(LocalDate first, LocalDate last) {
 		return jdbc.sql("select e.id as employee_id, e.name from employee e where exists (select 1 from assignment a "
 				+ "where a.employee_id = e.id and a.date between :first and :last) order by lower(e.name), e.id")
-			.param("first", month.atDay(1))
-			.param("last", month.atEndOfMonth())
+			.param("first", first)
+			.param("last", last)
 			.query(Person.class)
 			.list();
 	}

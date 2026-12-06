@@ -76,6 +76,10 @@ export function Schedule() {
   return <MonthView months={months} current={current} today={today} />;
 }
 
+const monthNames = Array.from({ length: 12 }, (_, index) =>
+  formatMonthName(`2030-${String(index + 1).padStart(2, "0")}-01`),
+);
+
 type MonthViewProps = { months: Month[]; current: string; today: string };
 
 function MonthView({ months, current, today }: MonthViewProps) {
@@ -93,8 +97,17 @@ function MonthView({ months, current, today }: MonthViewProps) {
   // Pessoa escolhida no filtro, ou null para a equipe toda.
   const [chosenPerson, setChosenPerson] = useState<number | null>(null);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
-  // O Next mantém a página montada ao sair dela. Quem volta começa pelo dia de hoje.
+  // O Next mantém a página montada ao sair dela. Quem volta começa pelo dia de hoje, ou pelo do endereço.
   useEffect(() => () => setChosenDate(null), []);
+  const requestedDay = useSearchParams().get("day");
+  const [shownRequest, setShownRequest] = useState<string | null>(null);
+  if (requestedDay !== shownRequest) {
+    setShownRequest(requestedDay);
+    if (requestedDay) {
+      setChosenDate(requestedDay);
+      setView("month");
+    }
+  }
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusFallback = useFocusFallback(headingRef);
 
@@ -124,10 +137,29 @@ function MonthView({ months, current, today }: MonthViewProps) {
           className="mr-auto max-md:text-[clamp(1.25rem,5.8vw,1.6875rem)] md:mr-3.5"
           aria-label={formatMonth(current)}
         >
-          <span className="inline-block first-letter:uppercase">
-            {formatMonthName(`${current}-01`)}
-          </span>{" "}
-          <span className="text-muted-foreground">{current.slice(0, 4)}</span>
+          {/* Em telas largas, o título reserva a largura do nome mais longo, para as setas não mudarem de lugar. */}
+          <span className="inline-grid">
+            <span className="col-start-1 row-start-1">
+              <span className="inline-block first-letter:uppercase">
+                {formatMonthName(`${current}-01`)}
+              </span>{" "}
+              <span className="text-muted-foreground tabular-nums">
+                {current.slice(0, 4)}
+              </span>
+            </span>
+            {monthNames.map((name) => (
+              <span
+                key={name}
+                aria-hidden
+                className="invisible col-start-1 row-start-1 max-md:hidden"
+              >
+                <span className="inline-block first-letter:uppercase">
+                  {name}
+                </span>{" "}
+                <span className="tabular-nums">{current.slice(0, 4)}</span>
+              </span>
+            ))}
+          </span>
         </h1>
         <Button
           variant="icon"

@@ -97,7 +97,7 @@ export function awayLanes(week: Day[], person: number | null) {
 
 /** Nomes do mês, com "Você" no lugar da própria pessoa. */
 export function nameFinder(
-  { people }: MonthDetails,
+  { people }: Pick<MonthDetails, "people">,
   ownEmployeeId: number | null,
 ) {
   const names = new Map(

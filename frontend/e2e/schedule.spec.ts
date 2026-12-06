@@ -118,6 +118,34 @@ test("mostra só a própria escala", async ({ page, isMobile }) => {
   await expect(cell(page, "29 de dezembro")).toHaveText(/29Você, ausência/);
 });
 
+test("as setas de mês não mudam de lugar", async ({ page, api, isMobile }) => {
+  // Só o admin vê os rascunhos, e fevereiro tem o nome mais longo.
+  api.account = { ...admin };
+  await page.goto("/schedule?month=2026-11");
+  const next = page.getByRole("button", { name: "Próximo mês" });
+  const positions = new Set<string>();
+  for (const month of [
+    "novembro",
+    "dezembro",
+    "janeiro",
+    "fevereiro",
+    "março",
+  ]) {
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+      new RegExp(`^${month}`),
+    );
+    const box = (await next.boundingBox())!;
+    positions.add(`${Math.round(box.x)},${Math.round(box.y)}`);
+    if (month !== "março") {
+      await next.click();
+    }
+  }
+  expect(
+    [...positions],
+    isMobile ? "no celular" : "na tela larga",
+  ).toHaveLength(1);
+});
+
 test("férias e ausências ficam na mesma altura a semana toda", async ({
   page,
   api,
