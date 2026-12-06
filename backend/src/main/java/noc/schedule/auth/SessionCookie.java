@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.WebUtils;
 
 @Component
-class SessionCookie {
+public class SessionCookie {
 
 	static final String NAME = "session";
 
@@ -28,7 +28,7 @@ class SessionCookie {
 		return build(token, SessionService.IDLE_LIMIT);
 	}
 
-	String expired() {
+	public String expired() {
 		return build("", Duration.ZERO);
 	}
 

@@ -12,7 +12,8 @@ RUN --mount=type=cache,target=/root/.m2 --mount=type=bind,from=m2,target=/m2 \
 
 FROM eclipse-temurin:21.0.12.1_1-jre-noble
 WORKDIR /app
-RUN useradd --system --no-create-home app
+RUN useradd --system --no-create-home app \
+	&& mkdir /app/backups && chown app /app/backups
 COPY --from=build /app/target/schedule-api.jar app.jar
 USER app
 EXPOSE 8080

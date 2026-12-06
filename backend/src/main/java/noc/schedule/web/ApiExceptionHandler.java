@@ -13,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /** Toda resposta de erro segue a RFC 9457, com a mensagem em português. */
@@ -45,6 +46,14 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return ResponseEntity.status(status)
 			.headers(headers)
 			.body(ProblemDetails.of(status, ProblemDetails.VALIDATION_FAILED, ProblemDetails.INVALID_FIELDS_MESSAGE, errors));
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		return ResponseEntity.status(status)
+			.headers(headers)
+			.body(ProblemDetails.of(status, ApiException.FILE_TOO_LARGE, "O arquivo é grande demais.", Map.of()));
 	}
 
 	/** Os demais erros do Spring MVC, que viriam com texto em inglês. */
