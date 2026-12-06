@@ -179,6 +179,16 @@ test("no celular, mostra quem folga em dia de semana", async ({
   await expect(page.getByText("Folga em dia de semana")).toHaveCount(0);
 });
 
+test("exporta a planilha do mês aberto", async ({ page }) => {
+  await page.goto("/schedule?month=2027-01");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Exportar planilha" }).click();
+  // O arquivo vem da API, que os testes dela conferem.
+  expect(new URL((await download).url()).pathname).toBe(
+    "/api/v1/months/2027-01/spreadsheet",
+  );
+});
+
 test("volta ao dia de hoje depois de sair da tela", async ({ page }) => {
   await page.goto("/schedule");
   await day(page, "9 de dezembro").click();
