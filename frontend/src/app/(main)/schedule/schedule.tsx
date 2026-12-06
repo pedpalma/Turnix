@@ -9,7 +9,7 @@ import { Loading, LoadError } from "@/components/loading";
 import { PublishMonthDialog } from "@/components/publish-month-dialog";
 import { useAccount } from "@/components/session-gate";
 import { useSpecialDaysEdits } from "@/components/special-days-edits";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
@@ -246,6 +246,7 @@ function MonthView({ months, current, today }: MonthViewProps) {
               today={today}
             />
           )}
+          <ExportLink month={current} className="ml-auto max-md:hidden" />
         </div>
       </div>
       <DraftNotice
@@ -283,8 +284,31 @@ function MonthView({ months, current, today }: MonthViewProps) {
       ) : (
         <Loading />
       )}
+      {/* No celular, a barra de cima já fica cheia. */}
+      <div className="mt-4 flex justify-center md:hidden">
+        <ExportLink month={current} />
+      </div>
       {isAdmin && <UnsavedChanges edits={edits} month={current} />}
     </div>
+  );
+}
+
+/** O arquivo vem da API, com o nome do mês. */
+function ExportLink({
+  month,
+  className,
+}: {
+  month: string;
+  className?: string;
+}) {
+  return (
+    <a
+      href={`/api/v1/months/${month}/spreadsheet`}
+      download
+      className={buttonVariants({ variant: "link", className })}
+    >
+      Exportar planilha
+    </a>
   );
 }
 

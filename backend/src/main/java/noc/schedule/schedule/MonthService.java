@@ -8,9 +8,12 @@ import java.time.Year;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import noc.schedule.account.Role;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
@@ -82,6 +85,21 @@ class MonthService {
 		}
 		return new MonthDetailsResponse(requested, month.getStatus(), reader.people(requested),
 				reader.days(requested));
+	}
+
+	/** A planilha segue as mesmas regras de acesso da consulta do mês. */
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	public Spreadsheet spreadsheet(CurrentAccount current, YearMonth requested) {
+		MonthDetailsResponse month = find(current, requested);
+		Set<Long> employeeIds = new HashSet<>();
+		month.people().forEach(person -> employeeIds.add(person.employeeId()));
+		month.days()
+			.stream()
+			.map(Day::onCallEmployeeId)
+			.filter(Objects::nonNull)
+			.forEach(employeeIds::add);
+		return new Spreadsheet("escala-" + requested + ".xlsx",
+				MonthSpreadsheet.write(month, reader.names(employeeIds)));
 	}
 
 	@Transactional
@@ -198,6 +216,9 @@ class MonthService {
 	 * @param days todos os dias do mês, em ordem
 	 */
 	record MonthDetailsResponse(YearMonth month, MonthStatus status, List<Person> people, List<Day> days) {
+	}
+
+	record Spreadsheet(String fileName, byte[] content) {
 	}
 
 	record MonthResponse(YearMonth month, MonthStatus status) {
