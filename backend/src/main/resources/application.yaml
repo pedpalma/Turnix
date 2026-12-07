@@ -8,6 +8,11 @@ spring:
     hikari:
       # Menor que o timeout da verificação de saúde, para ela responder mesmo com o banco fora do ar.
       connection-timeout: 3000
+  servlet:
+    multipart:
+      # Um pouco acima do limite dos backups, que a API confere com a própria mensagem.
+      max-file-size: 9MB
+      max-request-size: 9MB
   jpa:
     # As tabelas são criadas só pelo Flyway; o Hibernate apenas confere se batem com as entidades.
     hibernate:
@@ -21,6 +26,10 @@ server:
 app:
   origin: ${APP_ORIGIN:http://localhost:3000}
   secure-cookie: ${SECURE_COOKIE:true}
+  backup:
+    # Assina os backups. Sem ela, nenhum backup pode ser restaurado: guarde uma cópia fora do servidor.
+    key: ${BACKUP_KEY:}
+    directory: ${BACKUP_DIR:/app/backups}
 
 springdoc:
   api-docs:

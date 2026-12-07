@@ -7,6 +7,9 @@ import org.springframework.http.ProblemDetail;
 /** Erro previsto, com mensagem pronta para a tela e um código para o cliente decidir o que fazer. */
 public class ApiException extends RuntimeException {
 
+	/** Arquivo enviado acima do limite, recusado pelo Spring ou por quem o recebe. */
+	public static final String FILE_TOO_LARGE = "FILE_TOO_LARGE";
+
 	private final HttpStatus status;
 
 	private final String code;

@@ -18,6 +18,10 @@ services:
       DB_HOST: escala-postgres
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+      BACKUP_KEY: ${BACKUP_KEY:?defina BACKUP_KEY no .env}
+    volumes:
+      # Cópia do estado anterior a cada restauração de backup.
+      - backup-copies:/app/backups
     depends_on:
       escala-postgres:
         condition: service_healthy
@@ -46,3 +50,4 @@ services:
 
 volumes:
   postgres-data:
+  backup-copies:

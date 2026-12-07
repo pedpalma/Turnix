@@ -1,0 +1,4 @@
+app:
+  backup:
+    key: chave-dos-testes-com-mais-de-32-caracteres
+    directory: ${java.io.tmpdir}/schedule-backup-tests

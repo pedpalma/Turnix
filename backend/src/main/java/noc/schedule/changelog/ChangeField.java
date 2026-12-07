@@ -20,6 +20,9 @@ public enum ChangeField {
 	/** Id do funcionário de plantão. */
 	ON_CALL,
 
-	NOTE
+	NOTE,
+
+	/** Quando o backup foi gerado. */
+	BACKUP
 
 }

@@ -70,6 +70,11 @@ async function replaceSession(client: QueryClient, account: Account | null) {
   client.setQueryData(sessionQuery.queryKey, account);
 }
 
+/** A sessão terminou por uma ação da própria conta, como restaurar um backup. */
+export function forgetSession(client: QueryClient) {
+  return replaceSession(client, null);
+}
+
 /** Qualquer resposta da API pode revelar que a sessão acabou, mudou de conta ou teve a senha recriada. */
 export function handleSessionError(client: QueryClient, error: Error) {
   if (!(error instanceof ApiError)) {

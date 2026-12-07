@@ -27,39 +27,79 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Vai como JSON, ou como formulário com arquivos se for um FormData. */
   body?: unknown;
   signal?: AbortSignal;
 };
 
 export async function api<T = void>(
   path: string,
-  { method = "GET", body, signal }: RequestOptions = {},
+  options: RequestOptions = {},
 ): Promise<T> {
-  let response: Response;
+  const response = await request(path, options);
   let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    throw new ApiError(0, unavailable);
+  }
+  // Um proxy no caminho pode responder com HTML, por exemplo, com a API fora do ar.
+  const data = parse(text);
+  if (text && data === undefined) {
+    throw new ApiError(response.status, unavailable);
+  }
+  return data as T;
+}
+
+/** Arquivo gerado pela API, com o nome que ela sugere. */
+export async function apiFile(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ blob: Blob; fileName: string }> {
+  const response = await request(path, options);
+  try {
+    const disposition = response.headers.get("Content-Disposition") ?? "";
+    const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "arquivo";
+    return { blob: await response.blob(), fileName };
+  } catch {
+    throw new ApiError(0, unavailable);
+  }
+}
+
+/** Faz o pedido e transforma em ApiError qualquer resposta que não seja de sucesso. */
+async function request(
+  path: string,
+  { method = "GET", body, signal }: RequestOptions,
+): Promise<Response> {
+  const isForm = body instanceof FormData;
+  let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
       signal,
       cache: "no-store",
       headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        body === undefined || isForm
+          ? undefined
+          : { "Content-Type": "application/json" },
+      body:
+        body === undefined || isForm
+          ? (body as FormData | undefined)
+          : JSON.stringify(body),
     });
-    text = await response.text();
   } catch {
     throw new ApiError(0, unavailable);
   }
-
-  // Um proxy no caminho pode responder com HTML, por exemplo, com a API fora do ar.
-  const data = parse(text);
   if (!response.ok) {
+    let data: unknown;
+    try {
+      data = parse(await response.text());
+    } catch {
+      throw new ApiError(0, unavailable);
+    }
     throw new ApiError(response.status, isProblem(data) ? data : unavailable);
   }
-  if (text && data === undefined) {
-    throw new ApiError(response.status, unavailable);
-  }
-  return data as T;
+  return response;
 }
 
 function parse(text: string): unknown {

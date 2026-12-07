@@ -92,3 +92,9 @@ const instantTime = new Intl.DateTimeFormat("pt-BR", {
 export function timeOf(instant: string) {
   return instantTime.format(new Date(instant));
 }
+
+/** "17 de dezembro de 2026, às 09:05", em São Paulo */
+export function formatDateTime(instant: string) {
+  const date = dateOf(instant);
+  return `${formatDay(date)} de ${date.slice(0, 4)}, às ${timeOf(instant)}`;
+}

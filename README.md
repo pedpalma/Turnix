@@ -14,7 +14,7 @@ Tudo roda em Docker.
 É preciso ter Docker com Compose.
 
 ```sh
-cp .env.example .env   # e troque a senha
+cp .env.example .env   # e troque a senha e a chave dos backups
 make dev
 curl http://localhost:8080/actuator/health
 ```
@@ -25,7 +25,7 @@ A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o 
 | --- | --- |
 | `make dev` | Sobe tudo, com o site, a API e o banco acessíveis só em `127.0.0.1` |
 | `make dev-api` | Sobe a API e o banco e para o site, para rodá-lo com `npm run dev` |
-| `make dev-db` | Sobe só o banco, para rodar a API pela IDE com `DB_PASSWORD` definida |
+| `make dev-db` | Sobe só o banco, para rodar a API pela IDE com `DB_PASSWORD` e `BACKUP_KEY` definidas |
 | `make up` | Sobe tudo sem abrir portas no host |
 | `make down` | Para tudo e mantém os dados |
 | `make logs` | Acompanha os logs |
@@ -56,6 +56,17 @@ A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o 
 - **Planilha:** "Exportar planilha", na tela Escala, baixa o mês aberto em `.xlsx`, com as mesmas regras de acesso da consulta: a grade de todos os dias, o plantão e uma tabela só com os fins de semana e feriados, todas a partir dos mesmos dados. Cada situação aparece por escrito e com a sua cor; quem folga em um feriado aparece como "Feriado", em amarelo. Um rascunho sai com essa indicação no título.
 - **Avisos:** dias sem ninguém trabalhando e plantonistas de férias ou ausentes são apontados ao editar, ao lançar férias e ao publicar. Eles nunca impedem de salvar.
 - **Histórico:** guarda quem fez cada mudança, quando, e o antes e depois. A equipe vê as da escala publicada. Só um admin vê as de contas, da ordem do plantão e dos meses em rascunho ou ainda não criados, e publicar um mês não revela o que foi feito no rascunho. Uma mudança que atinge os dois casos gera dois registros. As senhas não são guardadas nele. A tela abre pela página da conta.
+
+## Backup
+
+Na tela Gerência, um admin baixa um backup e restaura um que já tenha baixado.
+
+- **Conteúdo:** um arquivo `.sql` com funcionários, contas com o hash das senhas, meses, escala, plantão, feriados e histórico. As sessões ficam de fora. O arquivo contém dados da equipe e deve ser guardado em lugar seguro.
+- **Assinatura:** a primeira linha assina todo o resto com HMAC-SHA256, usando a chave em `BACKUP_KEY`. Gere a chave com `openssl rand -base64 32` e guarde uma cópia fora do servidor: sem ela, nenhum backup pode ser restaurado em outra máquina. Trocar a chave invalida os backups anteriores.
+- **Conferência:** antes de liberar a restauração, a API confere o tamanho (até 8 MB), a assinatura e a versão do banco, sem executar nada. Um arquivo alterado, assinado com outra chave ou de outra versão é recusado. Depois de cada atualização do sistema, baixe um backup novo.
+- **Restauração:** pede a senha de quem restaura e troca todos os dados pelos do backup em uma única transação: qualquer erro desfaz tudo. Os dados entram direto nas tabelas, sem executar comandos do arquivo. Todas as sessões terminam, e as senhas voltam a ser as do backup. O histórico ganha um registro da restauração.
+- **Cópia anterior:** antes de restaurar, a API guarda o estado atual, assinado, no volume `backup-copies` (`/app/backups` no container). Para desfazer uma restauração, copie o arquivo com `docker compose cp escala-api:/app/backups/<arquivo> .` e restaure-o pela tela.
+- **Limite:** depende de alguém baixar o arquivo. Não substitui um backup automático, com cópia fora do servidor.
 
 ## Web
 

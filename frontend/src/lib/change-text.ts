@@ -1,5 +1,11 @@
 import type { ChangeEntry, ChangeItem } from "@/lib/change-log";
-import { dateOf, formatDay, formatMonth, formatPeriod } from "@/lib/dates";
+import {
+  dateOf,
+  formatDateTime,
+  formatDay,
+  formatMonth,
+  formatPeriod,
+} from "@/lib/dates";
 import { joinNames } from "@/lib/schedule";
 
 const statusNames: Record<string, string> = {
@@ -32,6 +38,8 @@ const actionTexts: Record<
   STANDARD_RESTORED: ({ items }) =>
     `voltou ${peopleOf(items)} ao padrão da escala`,
   SPECIAL_DAYS_CHANGED: () => "mudou fins de semana e feriados",
+  BACKUP_CREATED: () => "baixou um backup",
+  BACKUP_RESTORED: () => "restaurou um backup",
 };
 
 /** O que foi feito, para vir depois do nome de quem fez. */
@@ -50,7 +58,7 @@ function monthOf(items: ChangeItem[]) {
 }
 
 /** Uma linha para cada mudança, com o antes e o depois. Quem teve a mesma mudança nos mesmos dias divide a linha. */
-export function describeItems({ createdAt, items }: ChangeEntry) {
+export function describeItems({ action, createdAt, items }: ChangeEntry) {
   const year = dateOf(createdAt).slice(0, 4);
   const groups = new Map<string, ChangeItem[]>();
   for (const item of items) {
@@ -66,8 +74,16 @@ export function describeItems({ createdAt, items }: ChangeEntry) {
     switch (field) {
       case "MONTH":
         return [];
+      case "BACKUP":
+        // Ao baixar, a data do backup é a do próprio registro.
+        return action === "BACKUP_RESTORED"
+          ? `Backup gerado em ${formatDateTime(newValue!)}`
+          : [];
       case "USERNAME":
-        return `Usuário: ${transition(oldValue, newValue)}`;
+        // Na restauração, a conta de quem restaurou pode não existir no backup.
+        return action === "BACKUP_RESTORED"
+          ? `Feito por ${newValue}`
+          : `Usuário: ${transition(oldValue, newValue)}`;
       case "NAME":
         return `Nome: ${transition(oldValue, newValue)}`;
       case "ROTATION":

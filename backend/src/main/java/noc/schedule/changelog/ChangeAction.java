@@ -23,7 +23,9 @@ public enum ChangeAction {
 	STANDARD_RESTORED,
 
 	/** Distribuição do trabalho em vários fins de semana e feriados de uma vez. */
-	SPECIAL_DAYS_CHANGED;
+	SPECIAL_DAYS_CHANGED,
+
+	BACKUP_CREATED, BACKUP_RESTORED;
 
 	/** Como a ação aparece para a equipe, que não vê contas nem a ordem do plantão. */
 	ChangeAction forTeam() {
