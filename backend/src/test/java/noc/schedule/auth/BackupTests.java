@@ -64,6 +64,10 @@ class BackupTests extends AuthTestSupport {
 		perform(post("/api/v1/months/2026-12/publish"), "").andExpect(status().isOk());
 		perform(post("/api/v1/holidays"), "{\"date\": \"2026-12-24\", \"name\": \"Véspera\"}")
 			.andExpect(status().isCreated());
+		jdbc.update("insert into swap_request (requester_id, colleague_id, requester_date, colleague_date, status, "
+				+ "created_at, answered_at) select a.employee_id, b.employee_id, '2026-12-19', '2026-12-20', "
+				+ "'REJECTED_BY_COLLEAGUE', now(), now() from account a, account b "
+				+ "where a.username = 'ana.lima' and b.username = 'bia.reis'");
 	}
 
 	@Test
