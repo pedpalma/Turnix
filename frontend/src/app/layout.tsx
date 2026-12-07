@@ -1,18 +1,11 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
 
 import { brand } from "@/brand";
+import { brandFont } from "@/brand/font";
 import { Providers } from "@/components/providers";
 import { ThemeScript } from "@/components/theme-script";
 
 import "./globals.css";
-
-const archivo = localFont({
-  src: "../fonts/archivo.woff2",
-  variable: "--font-archivo",
-  weight: "400 700",
-  declarations: [{ prop: "font-stretch", value: "100% 125%" }],
-});
 
 export const metadata: Metadata = {
   title: { default: brand.name, template: `%s | ${brand.name}` },
@@ -22,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={archivo.variable} suppressHydrationWarning>
+    <html lang="pt-BR" className={brandFont.variable} suppressHydrationWarning>
       <head>
         <ThemeScript />
       </head>

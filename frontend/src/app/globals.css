@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-archivo), sans-serif;
+  --font-sans: var(--font-brand), sans-serif;
 
   --animate-appear-late: appear 0.2s 0.5s backwards;
 
