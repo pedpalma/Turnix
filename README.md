@@ -21,6 +21,8 @@ curl http://localhost:8080/actuator/health
 
 A resposta deve trazer `"status":"UP"`. A verificação inclui a conexão com o banco. O site fica em `http://localhost:3000`.
 
+Para rodar outra cópia do sistema ao mesmo tempo, defina no `.env` dela outro `COMPOSE_PROJECT_NAME` e outras portas, como no fim do `.env.example`. Cada projeto tem o próprio banco.
+
 | Comando | Faz |
 | --- | --- |
 | `make dev` | Sobe tudo, com o site, a API e o banco acessíveis só em `127.0.0.1` |
