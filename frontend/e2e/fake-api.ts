@@ -64,6 +64,32 @@ export type ChangeEntry = {
   }[];
 };
 
+export type Swap = {
+  id: number;
+  status:
+    | "PENDING_COLLEAGUE"
+    | "PENDING_ADMIN"
+    | "APPROVED"
+    | "REJECTED_BY_COLLEAGUE"
+    | "REJECTED_BY_ADMIN"
+    | "CANCELLED"
+    | "INVALIDATED";
+  requester: { employeeId: number; name: string };
+  colleague: { employeeId: number; name: string };
+  requesterDate: string;
+  colleagueDate: string;
+  createdAt: string;
+  answeredAt: string | null;
+  decidedAt: string | null;
+  actions: ("ACCEPT" | "REJECT" | "APPROVE" | "CANCEL")[];
+};
+
+export type ColleagueOption = {
+  employeeId: number;
+  name: string;
+  dates: string[];
+};
+
 type Body = Record<string, string | undefined>;
 
 /** Responde no lugar da API, com as mesmas mensagens e a sessão guardada em memória. */
@@ -111,6 +137,15 @@ export class FakeApi {
   versions: Record<string, number> = {};
   /** Histórico que a conta atual pode ver, do mais recente para o mais antigo. */
   changes: ChangeEntry[] = [];
+  /** Trocas que a conta atual vê, já com as ações dela. */
+  swaps: Swap[] = [];
+  /** Dias que a conta pode oferecer e, por dia, os colegas e os dias deles. */
+  swapOptions: {
+    dates: string[];
+    colleagues: Record<string, ColleagueOption[]>;
+  } = { dates: [], colleagues: {} };
+  /** Erro da próxima escrita nas trocas. */
+  swapError: { status: number; code: string; detail: string } | null = null;
   /** Resposta do Início. */
   dashboard: Record<string, unknown> = {
     today: "2026-12-17",
@@ -164,6 +199,8 @@ export class FakeApi {
       await this.changePassword(route, this.account, body ?? {});
     } else if (path === "/dashboard" && !this.account.mustChangePassword) {
       await route.fulfill({ json: this.dashboard });
+    } else if (path.startsWith("/swaps") && !this.account.mustChangePassword) {
+      await this.handleSwaps(route, this.account, path, body ?? {});
     } else if (path === "/change-log" && !this.account.mustChangePassword) {
       await this.showChanges(route);
     } else if (
@@ -180,6 +217,87 @@ export class FakeApi {
       await this.manage(route, this.account, path, body ?? {});
     } else {
       await problem(route, 404, "NOT_FOUND", "Não encontrado.");
+    }
+  }
+
+  private async handleSwaps(
+    route: Route,
+    current: Account,
+    path: string,
+    body: Body,
+  ) {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (path === "/swaps/options") {
+      const date = url.searchParams.get("date");
+      await route.fulfill({
+        json: {
+          dates: this.swapOptions.dates,
+          colleagues: date ? (this.swapOptions.colleagues[date] ?? []) : [],
+        },
+      });
+      return;
+    }
+    if (path === "/swaps" && request.method() === "GET") {
+      const open = url.searchParams.get("state") !== "closed";
+      await route.fulfill({
+        json: {
+          swaps: this.swaps.filter(
+            ({ status }) => status.startsWith("PENDING") === open,
+          ),
+          hasMore: false,
+        },
+      });
+      return;
+    }
+    const error = this.swapError;
+    this.swapError = null;
+    const [, , id, action] = path.split("/");
+    const swap = this.swaps.find((swap) => swap.id === Number(id));
+    if (error) {
+      if (swap && error.code === "SWAP_INVALIDATED") {
+        Object.assign(swap, { status: "INVALIDATED", actions: [] });
+      }
+      await problem(route, error.status, error.code, error.detail);
+    } else if (path === "/swaps") {
+      const colleague = (
+        this.swapOptions.colleagues[body.requesterDate ?? ""] ?? []
+      ).find(({ employeeId }) => employeeId === Number(body.colleagueId));
+      const created: Swap = {
+        id: Math.max(0, ...this.swaps.map((swap) => swap.id)) + 1,
+        status: "PENDING_COLLEAGUE",
+        requester: { employeeId: current.employeeId!, name: current.name! },
+        colleague: {
+          employeeId: Number(body.colleagueId),
+          name: colleague?.name ?? "?",
+        },
+        requesterDate: body.requesterDate!,
+        colleagueDate: body.colleagueDate!,
+        createdAt: "2026-12-17T15:00:00Z",
+        answeredAt: null,
+        decidedAt: null,
+        actions: ["CANCEL"],
+      };
+      this.swaps.unshift(created);
+      await route.fulfill({ status: 201, json: created });
+    } else if (!swap) {
+      await problem(route, 404, "NOT_FOUND", "Troca não encontrada.");
+    } else {
+      const status: Record<string, Swap["status"]> = {
+        accept: "PENDING_ADMIN",
+        approve: "APPROVED",
+        reject:
+          swap.status === "PENDING_COLLEAGUE"
+            ? "REJECTED_BY_COLLEAGUE"
+            : "REJECTED_BY_ADMIN",
+        cancel: "CANCELLED",
+      };
+      Object.assign(swap, {
+        status: status[action],
+        actions: [],
+        answeredAt: action === "accept" ? "2026-12-17T15:00:00Z" : null,
+      });
+      await route.fulfill({ json: swap });
     }
   }
 
