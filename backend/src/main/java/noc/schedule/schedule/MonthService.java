@@ -84,12 +84,26 @@ class MonthService {
 	/** Para um funcionário, um rascunho responde como um mês que não existe. */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public MonthDetailsResponse find(CurrentAccount current, YearMonth requested) {
+		ScheduleMonth month = visible(current, requested);
+		return new MonthDetailsResponse(requested, month.getStatus(), reader.people(requested),
+				reader.days(requested));
+	}
+
+	/** O mês, se a conta pode vê-lo. */
+	private ScheduleMonth visible(CurrentAccount current, YearMonth requested) {
 		ScheduleMonth month = find(months.findAllByOrderByFirstDay(), requested);
 		if (month.getStatus() == MonthStatus.DRAFT && current.role() != Role.ADMIN) {
 			throw notFound();
 		}
-		return new MonthDetailsResponse(requested, month.getStatus(), reader.people(requested),
-				reader.days(requested));
+		return month;
+	}
+
+	/** A contagem segue as mesmas regras de acesso da consulta do mês. */
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	public CountResponse count(CurrentAccount current, YearMonth requested) {
+		visible(current, requested);
+		return new CountResponse(requested, MonthCount.count(requested, reader.people(requested),
+				reader.days(MonthCount.firstDay(requested), requested.atEndOfMonth())));
 	}
 
 	/** A planilha segue as mesmas regras de acesso da consulta do mês. */
@@ -226,6 +240,10 @@ class MonthService {
 	}
 
 	record Spreadsheet(String fileName, byte[] content) {
+	}
+
+	/** @param people quem aparece na escala do mês, em ordem alfabética */
+	record CountResponse(YearMonth month, List<MonthCount.PersonCount> people) {
 	}
 
 	record MonthResponse(YearMonth month, MonthStatus status) {
