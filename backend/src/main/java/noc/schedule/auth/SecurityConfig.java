@@ -42,6 +42,12 @@ class SecurityConfig {
 				.permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
 				.permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/v1/calendar/*.ics")
+				.permitAll()
+				.requestMatchers(HttpMethod.HEAD, "/api/v1/calendar/*.ics")
+				.permitAll()
+				.requestMatchers("/api/v1/calendar/link")
+				.hasRole("EMPLOYEE")
 				.requestMatchers("/api/v1/auth/**")
 				.authenticated()
 				.requestMatchers("/api/v1/accounts/**", "/api/v1/holidays/**", "/api/v1/on-call/**",

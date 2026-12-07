@@ -183,9 +183,14 @@ public class BackupService {
 		return "COPY " + table + " (" + columns(table) + ") FROM stdin;";
 	}
 
+	/**
+	 * As colunas que entram no arquivo. O link do calendário fica de fora: o arquivo não dá acesso à escala de
+	 * ninguém, e restaurar não faz voltar um link que a pessoa já trocou. Depois de restaurar, cada um gera outro.
+	 */
 	private String columns(String table) {
 		return String.join(", ", jdbc.sql("select column_name from information_schema.columns "
-				+ "where table_schema = current_schema() and table_name = :table order by ordinal_position")
+				+ "where table_schema = current_schema() and table_name = :table "
+				+ "and (table_name, column_name) <> ('employee', 'calendar_token') order by ordinal_position")
 			.param("table", table)
 			.query(String.class)
 			.list());

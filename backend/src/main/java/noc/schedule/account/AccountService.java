@@ -10,6 +10,7 @@ import java.util.Map;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.auth.SessionRepository;
+import noc.schedule.calendar.CalendarService;
 import noc.schedule.changelog.Change;
 import noc.schedule.changelog.ChangeAction;
 import noc.schedule.changelog.ChangeField;
@@ -44,13 +45,15 @@ class AccountService {
 
 	private final ScheduleDays scheduleDays;
 
+	private final CalendarService calendar;
+
 	private final PasswordEncoder passwordEncoder;
 
 	private final Clock clock;
 
 	AccountService(AccountRepository accounts, EmployeeRepository employees, SessionRepository sessions,
 			ChangeLock changeLock, ChangeLog changeLog, OnCallService onCall, ScheduleDays scheduleDays,
-			PasswordEncoder passwordEncoder, Clock clock) {
+			CalendarService calendar, PasswordEncoder passwordEncoder, Clock clock) {
 		this.accounts = accounts;
 		this.employees = employees;
 		this.sessions = sessions;
@@ -58,6 +61,7 @@ class AccountService {
 		this.changeLog = changeLog;
 		this.onCall = onCall;
 		this.scheduleDays = scheduleDays;
+		this.calendar = calendar;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
 	}
@@ -173,6 +177,7 @@ class AccountService {
 			changes.addAll(scheduleDays.removeEmployee(account.getEmployee().getId(), lastDay));
 			changes.addAll(onCall.remove(account.getEmployee()));
 			account.getEmployee().leave(lastDay);
+			calendar.forget(account.getEmployee().getId());
 		}
 		account.deactivate();
 		// Os avisos consultam no banco quem está ativo, e quem sai não recebe o do próprio plantão.
