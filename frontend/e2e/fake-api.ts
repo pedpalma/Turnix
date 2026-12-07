@@ -64,6 +64,15 @@ export type ChangeEntry = {
   }[];
 };
 
+export type Notification = {
+  id: number;
+  type: string;
+  text: string;
+  link: string;
+  read: boolean;
+  createdAt: string;
+};
+
 export type Swap = {
   id: number;
   status:
@@ -146,6 +155,8 @@ export class FakeApi {
   } = { dates: [], colleagues: {} };
   /** Erro da próxima escrita nas trocas. */
   swapError: { status: number; code: string; detail: string } | null = null;
+  /** Avisos da conta atual, do mais novo para o mais antigo. */
+  notifications: Notification[] = [];
   /** Resposta do Início. */
   dashboard: Record<string, unknown> = {
     today: "2026-12-17",
@@ -201,6 +212,11 @@ export class FakeApi {
       await route.fulfill({ json: this.dashboard });
     } else if (path.startsWith("/swaps") && !this.account.mustChangePassword) {
       await this.handleSwaps(route, this.account, path, body ?? {});
+    } else if (
+      path.startsWith("/notifications") &&
+      !this.account.mustChangePassword
+    ) {
+      await this.handleNotifications(route, body ?? {});
     } else if (path === "/change-log" && !this.account.mustChangePassword) {
       await this.showChanges(route);
     } else if (
@@ -218,6 +234,24 @@ export class FakeApi {
     } else {
       await problem(route, 404, "NOT_FOUND", "Não encontrado.");
     }
+  }
+
+  private async handleNotifications(route: Route, body: Body) {
+    if (route.request().method() === "POST") {
+      for (const notification of this.notifications) {
+        if (notification.id <= Number(body.upTo)) {
+          notification.read = true;
+        }
+      }
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        notifications: this.notifications.slice(0, 30),
+        unread: this.notifications.filter(({ read }) => !read).length,
+      },
+    });
   }
 
   private async handleSwaps(
