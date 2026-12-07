@@ -15,6 +15,8 @@ type DialogFormProps = {
   pendingLabel: string;
   /** Foca a saída segura quando o formulário substitui outro conteúdo, na mesma janela. */
   focusCancel?: boolean;
+  /** Enquanto falta algo para enviar. O botão continua no foco por teclado. */
+  submitDisabled?: boolean;
   onSubmit: (data: FormData) => void;
   children: ReactNode;
 };
@@ -27,12 +29,13 @@ export function DialogForm({
   submitLabel,
   pendingLabel,
   focusCancel,
+  submitDisabled,
   onSubmit,
   children,
 }: DialogFormProps) {
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isPending) {
+    if (!isPending && !submitDisabled) {
       onSubmit(new FormData(event.currentTarget));
     }
   }
@@ -47,7 +50,9 @@ export function DialogForm({
         >
           Cancelar
         </DialogClose>
-        <Button type="submit">{isPending ? pendingLabel : submitLabel}</Button>
+        <Button type="submit" disabled={submitDisabled} focusableWhenDisabled>
+          {isPending ? pendingLabel : submitLabel}
+        </Button>
       </DialogActions>
     </form>
   );

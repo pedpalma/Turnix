@@ -12,7 +12,7 @@ import type { Day } from "@/lib/months";
 import { isSpecial, joinNames, nameFinder, statusLabels } from "@/lib/schedule";
 
 import { dotStatusOf, StatusDot } from "../schedule/status-dot";
-import { shortDate } from "./texts";
+import { shortDate } from "@/lib/texts";
 
 /** Hoje e os seis dias seguintes, com as observações deles. */
 export function NextDays({ dashboard }: { dashboard: Dashboard }) {

@@ -8,7 +8,7 @@ import type { Dashboard } from "@/lib/dashboard";
 import type { Day } from "@/lib/months";
 import { statusLabels, statusOf } from "@/lib/schedule";
 
-import { capitalize, relativeDay } from "./texts";
+import { capitalize, relativeDay } from "@/lib/texts";
 
 export function UpcomingHolidays({ dashboard }: { dashboard: Dashboard }) {
   const { today, holidays } = dashboard;

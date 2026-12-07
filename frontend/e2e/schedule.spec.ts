@@ -100,6 +100,39 @@ test("mostra quem trabalha e quem está fora no dia escolhido", async ({
   await expect(details(page)).toContainText("TrabalhaCaio");
 });
 
+test("nos fins de semana de trabalho, deixa pedir troca", async ({
+  page,
+  api,
+}) => {
+  api.swapOptions = {
+    dates: ["2026-12-19"],
+    colleagues: {
+      "2026-12-19": [{ employeeId: 4, name: "Caio", dates: ["2026-12-20"] }],
+    },
+  };
+  await page.goto("/schedule");
+  await expect(details(page)).toContainText("quinta-feira, hoje");
+  await expect(details(page).getByRole("button")).toHaveCount(0);
+  await day(page, "19 de dezembro").click();
+  await details(page)
+    .getByRole("button", { name: "Pedir troca de 19 de dezembro" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Pedir troca" });
+  await expect(
+    dialog.getByRole("radio", { name: "Sáb, 19 dez" }),
+  ).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "Caio" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Pedir troca" }).click();
+  await expect(page.getByText("Troca pedida.")).toBeVisible();
+  expect(api.writes.map(({ body }) => body)).toEqual([
+    {
+      colleagueId: 4,
+      requesterDate: "2026-12-19",
+      colleagueDate: "2026-12-20",
+    },
+  ]);
+});
+
 test("mostra só a própria escala", async ({ page, isMobile }) => {
   test.skip(isMobile, "No celular, o calendário só mostra as iniciais.");
   await page.goto("/schedule");
