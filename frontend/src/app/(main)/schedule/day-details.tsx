@@ -1,11 +1,15 @@
 "use client";
 
 import { cn } from "cn";
+import { ArrowLeftRight } from "lucide-react";
 
+import { RequestSwap } from "@/components/request-swap";
 import { useAccount } from "@/components/session-gate";
+import { Button } from "@/components/ui/button";
 import { formatDay, formatMonthName, formatWeekday } from "@/lib/dates";
 import type { Day, MonthDetails } from "@/lib/months";
 import { joinNames, nameFinder, statusLabels } from "@/lib/schedule";
+import { useSwapOptions } from "@/lib/swaps";
 
 import { EditDay } from "./edit-day";
 
@@ -14,6 +18,10 @@ type DayDetailsProps = { month: MonthDetails; day: Day; today: string };
 export function DayDetails({ month, day, today }: DayDetailsProps) {
   const { employeeId: ownEmployeeId, role } = useAccount();
   const isAdmin = role === "ADMIN";
+  // Só aparece nos dias que a pessoa pode oferecer em uma troca.
+  const canSwap =
+    useSwapOptions(null, !isAdmin).data?.dates.includes(day.date) ?? false;
+  const hasNotch = isAdmin || canSwap;
   const nameOf = nameFinder(month, ownEmployeeId);
   const { date, holiday, onCallEmployeeId, note, assignments } = day;
   const working = assignments.filter(({ status }) => status === "WORK");
@@ -30,14 +38,31 @@ export function DayDetails({ month, day, today }: DayDetailsProps) {
           <EditDay key={date} month={month} day={day} />
         </div>
       )}
-      <p className={cn("first-letter:uppercase", isAdmin && "pr-16")}>
+      {canSwap && (
+        <div className="notch grid h-19 w-19 place-items-end justify-items-end">
+          <RequestSwap
+            key={date}
+            date={date}
+            render={
+              <Button
+                variant="icon"
+                aria-label={`Pedir troca de ${formatDay(date)}`}
+                className="size-15 text-foreground"
+              />
+            }
+          >
+            <ArrowLeftRight aria-hidden className="size-5.5" />
+          </RequestSwap>
+        </div>
+      )}
+      <p className={cn("first-letter:uppercase", hasNotch && "pr-16")}>
         {formatWeekday(date)}
         {date === today && ", hoje"}
       </p>
       <h2
         className={cn(
           "text-5xl leading-none tracking-tight font-stretch-expanded",
-          isAdmin ? "mt-5" : "mt-1",
+          hasNotch ? "mt-5" : "mt-1",
         )}
       >
         <span className="sr-only">{formatDay(date)}</span>
