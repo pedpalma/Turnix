@@ -1,8 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const host = "127.0.0.1";
-const port = 3100;
-const apiPort = 3101;
+// Longe das portas do desenvolvimento, para os testes rodarem com o sistema no ar.
+const port = 3900;
+const apiPort = 3901;
 
 export default defineConfig({
   testDir: "./e2e",

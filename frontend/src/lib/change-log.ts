@@ -51,6 +51,7 @@ export type ChangeEntry = {
     | "ABSENCE_ADDED"
     | "STANDARD_RESTORED"
     | "SPECIAL_DAYS_CHANGED"
+    | "SWAP_APPROVED"
     | "BACKUP_CREATED"
     | "BACKUP_RESTORED";
   /** Conta que foi mudada, nas ações de gestão de contas. */

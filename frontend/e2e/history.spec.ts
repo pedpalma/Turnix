@@ -254,6 +254,33 @@ test("cada visita busca o que mudou", async ({ page, api }) => {
   ).toBeVisible();
 });
 
+test("mostra a troca aprovada, com os dois dias de cada pessoa", async ({
+  page,
+  api,
+}) => {
+  api.changes = [
+    entry(7, "2026-12-17T15:00:00Z", "SWAP_APPROVED", {
+      items: [
+        ["Ana", "2026-12-19", "WORK", "OFF"],
+        ["Ana", "2026-12-20", "OFF", "WORK"],
+        ["Bia", "2026-12-19", "OFF", "WORK"],
+        ["Bia", "2026-12-20", "WORK", "OFF"],
+      ].map(([person, date, oldValue, newValue]) =>
+        item("STATUS", { ...onDay(date), person, oldValue, newValue }),
+      ),
+    }),
+  ];
+  await page.goto("/history");
+  const today = day(page, "Hoje");
+  await expect(today).toContainText("Você aprovou a troca de Ana e Bia");
+  await expect(today).toContainText(
+    "Ana, 19 de dezembro: de trabalho para folga",
+  );
+  await expect(today).toContainText(
+    "Bia, 20 de dezembro: de trabalho para folga",
+  );
+});
+
 test("avisa quando não há nada ou a API não responde", async ({
   page,
   api,
