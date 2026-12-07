@@ -155,6 +155,20 @@ export class FakeApi {
   } = { dates: [], colleagues: {} };
   /** Erro da próxima escrita nas trocas. */
   swapError: { status: number; code: string; detail: string } | null = null;
+  /** Contagem de cada mês, por pessoa. */
+  counts: Record<
+    string,
+    {
+      employeeId: number;
+      name: string;
+      weekends: number;
+      holidays: number;
+      doubleOffs: number;
+    }[]
+  > = {};
+  /** Caminho do calendário da conta atual; nulo enquanto ela não gerou um link. */
+  calendarPath: string | null = null;
+  private calendarTokens = 0;
   /** Avisos da conta atual, do mais novo para o mais antigo. */
   notifications: Notification[] = [];
   /** Resposta do Início. */
@@ -217,6 +231,8 @@ export class FakeApi {
       !this.account.mustChangePassword
     ) {
       await this.handleNotifications(route, body ?? {});
+    } else if (path === "/calendar/link" && !this.account.mustChangePassword) {
+      await this.handleCalendar(route);
     } else if (path === "/change-log" && !this.account.mustChangePassword) {
       await this.showChanges(route);
     } else if (
@@ -234,6 +250,18 @@ export class FakeApi {
     } else {
       await problem(route, 404, "NOT_FOUND", "Não encontrado.");
     }
+  }
+
+  private async handleCalendar(route: Route) {
+    if (this.account?.role !== "EMPLOYEE") {
+      await problem(route, 403, "FORBIDDEN", "Você não tem permissão.");
+      return;
+    }
+    if (route.request().method() === "POST") {
+      this.calendarTokens++;
+      this.calendarPath = `/api/v1/calendar/token-${this.calendarTokens}.ics`;
+    }
+    await route.fulfill({ json: { path: this.calendarPath } });
   }
 
   private async handleNotifications(route: Route, body: Body) {
@@ -454,6 +482,18 @@ export class FakeApi {
     if (path === "/months") {
       await route.fulfill({
         json: { months: visible, creatable: isAdmin ? this.creatable : [] },
+      });
+      return;
+    }
+    const counted = visible.find(
+      (item) => path === `/months/${item.month}/count`,
+    );
+    if (counted) {
+      await route.fulfill({
+        json: {
+          month: counted.month,
+          people: this.counts[counted.month] ?? [],
+        },
       });
       return;
     }

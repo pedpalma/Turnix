@@ -63,6 +63,27 @@ function monthQuery(month: string) {
   });
 }
 
+export type PersonCount = Person & {
+  /** Fins de semana com trabalho em pelo menos um dos dias. */
+  weekends: number;
+  /** Feriados com trabalho. */
+  holidays: number;
+  /** Fins de semana de folga no sábado e no domingo. */
+  doubleOffs: number;
+};
+
+/** Contagem do mês, por pessoa. Um fim de semana conta no mês do domingo. */
+export function useMonthCount(month: string | null) {
+  return useQuery({
+    queryKey: [...monthsKey, month, "count"],
+    enabled: month !== null,
+    queryFn: ({ signal }) =>
+      api<{ month: string; people: PersonCount[] }>(`/months/${month}/count`, {
+        signal,
+      }),
+  });
+}
+
 export function useMonth(month: string) {
   return useQuery(monthQuery(month));
 }
