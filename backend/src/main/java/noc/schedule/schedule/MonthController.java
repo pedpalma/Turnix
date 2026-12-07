@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.YearMonth;
 import noc.schedule.auth.CurrentAccount;
+import noc.schedule.schedule.MonthService.CountResponse;
 import noc.schedule.schedule.MonthService.MonthDetailsResponse;
 import noc.schedule.schedule.MonthService.MonthResponse;
 import noc.schedule.schedule.MonthService.MonthsResponse;
@@ -47,6 +48,13 @@ class MonthController {
 	@GetMapping("/{month}")
 	MonthDetailsResponse find(@AuthenticationPrincipal CurrentAccount current, @PathVariable YearMonth month) {
 		return monthService.find(current, month);
+	}
+
+	@Operation(summary = "Conta fins de semana, feriados e folgas nos dois dias do fim de semana, por pessoa",
+			description = "Um fim de semana conta no mês do domingo. Segue as regras de acesso da consulta do mês.")
+	@GetMapping("/{month}/count")
+	CountResponse count(@AuthenticationPrincipal CurrentAccount current, @PathVariable YearMonth month) {
+		return monthService.count(current, month);
 	}
 
 	@Operation(summary = "Baixa a planilha do mês",

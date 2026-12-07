@@ -5,6 +5,8 @@ import { ResetOnHide } from "@/components/reset-on-hide";
 import { Panel } from "@/components/ui/panel";
 
 import { AccountHeading } from "./account-heading";
+import { CalendarLink } from "./calendar-link";
+import { MonthCount } from "./month-count";
 import { RecentChanges } from "./recent-changes";
 
 export const metadata: Metadata = { title: "Sua conta" };
@@ -14,13 +16,19 @@ export default function AccountPage() {
     <>
       <AccountHeading />
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <RecentChanges />
-        <Panel>
-          <h2 className="mb-4">Trocar senha</h2>
-          <ResetOnHide>
-            <PasswordForm askCurrent submitLabel="Trocar senha" />
-          </ResetOnHide>
-        </Panel>
+        <div className="grid gap-5">
+          <MonthCount />
+          <RecentChanges />
+        </div>
+        <div className="grid gap-5">
+          <Panel>
+            <h2 className="mb-4">Trocar senha</h2>
+            <ResetOnHide>
+              <PasswordForm askCurrent submitLabel="Trocar senha" />
+            </ResetOnHide>
+          </Panel>
+          <CalendarLink />
+        </div>
       </div>
     </>
   );
