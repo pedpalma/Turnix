@@ -285,7 +285,7 @@ class SwapService {
 				.param("now", now())
 				.param("id", swap.id())
 				.update();
-			notices.invalidated(List.of(swap.id()), current.employeeId());
+			notices.invalidated(List.of(swap.id()), current);
 			throw new SwapInvalidatedException();
 		}
 	}
