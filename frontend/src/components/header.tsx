@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { Logo } from "@/brand/logo";
 import { Navigation } from "@/components/navigation";
+import { NotificationBell } from "@/components/notification-bell";
 import { useAccount } from "@/components/session-gate";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { displayName } from "@/lib/session";
@@ -20,6 +21,7 @@ export function Header() {
       <Navigation />
       <div className="flex gap-2.5 justify-self-end">
         <ThemeToggle />
+        <NotificationBell />
         <Link
           href="/account"
           aria-current={pathname === "/account" ? "page" : undefined}

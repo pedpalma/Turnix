@@ -41,8 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class BackupService {
 
 	/**
-	 * Em uma ordem que respeita as chaves estrangeiras. Só ficam de fora session e flyway_schema_history: uma tabela
-	 * nova precisa entrar aqui, ou o teste do backup falha.
+	 * Em uma ordem que respeita as chaves estrangeiras. Só ficam de fora session, notification e
+	 * flyway_schema_history: uma tabela nova precisa entrar aqui, ou o teste do backup falha.
 	 */
 	static final List<String> TABLES = List.of("employee", "account", "holiday", "on_call_turn", "schedule_month",
 			"schedule_day", "assignment", "swap_request", "change_log", "change_log_item");
@@ -103,7 +103,8 @@ public class BackupService {
 
 	/**
 	 * Troca todos os dados pelos do backup, em uma única transação: qualquer erro desfaz tudo. Antes, guarda uma
-	 * cópia do estado atual no servidor. Todas as sessões terminam, inclusive a de quem pediu.
+	 * cópia do estado atual no servidor. Todas as sessões terminam, inclusive a de quem pediu, e os avisos são
+	 * apagados.
 	 */
 	@Transactional
 	public void restore(CurrentAccount current, byte[] file) {
@@ -113,7 +114,7 @@ public class BackupService {
 		keepCopy(BackupFile.write(dump(now), properties.key()), now);
 
 		List<String> cleared = new ArrayList<>(TABLES);
-		cleared.add("session");
+		cleared.addAll(List.of("session", "notification"));
 		jdbc.sql("truncate " + String.join(", ", cleared) + " restart identity").update();
 		for (Table table : backup.tables()) {
 			copyIn(table);

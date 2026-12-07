@@ -175,6 +175,8 @@ class AccountService {
 			account.getEmployee().leave(lastDay);
 		}
 		account.deactivate();
+		// Os avisos consultam no banco quem está ativo, e quem sai não recebe o do próprio plantão.
+		accounts.flush();
 		sessions.deleteByAccountId(id);
 		changeLog.recordAccount(current.accountId(), ChangeAction.ACCOUNT_DEACTIVATED, id, changes);
 		return AccountResponse.of(account);
