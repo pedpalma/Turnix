@@ -1,18 +1,19 @@
 # Usado só no desenvolvimento: abre as portas para a própria máquina.
+# As portas do host podem mudar no .env (DEV_WEB_PORT, DEV_API_PORT e DEV_DB_PORT).
 services:
   escala-frontend:
     environment:
       API_URL: http://escala-api:8080
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${DEV_WEB_PORT:-3000}:3000"
 
   escala-api:
     environment:
       SECURE_COOKIE: "false"
       API_DOCS_ENABLED: "true"
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${DEV_API_PORT:-8080}:8080"
 
   escala-postgres:
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DEV_DB_PORT:-5432}:5432"
