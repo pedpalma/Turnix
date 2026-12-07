@@ -3,6 +3,7 @@ package noc.schedule.swap;
 import static noc.schedule.notification.Notifier.day;
 
 import java.util.Collection;
+import noc.schedule.auth.CurrentAccount;
 import noc.schedule.notification.NotificationType;
 import noc.schedule.notification.Notifier;
 import noc.schedule.swap.SwapService.SwapRow;
@@ -34,7 +35,7 @@ class SwapNotices {
 		toRequester(swap, NotificationType.SWAP_ACCEPTED,
 				swap.colleagueName() + " aceitou a troca: você folga no dia " + day(swap.requesterDate())
 						+ " e trabalha no dia " + day(swap.colleagueDate()) + ", se a gerência aprovar.");
-		notifier.toAdmins(NotificationType.SWAP_AWAITING_APPROVAL,
+		notifier.toAdmins(null, NotificationType.SWAP_AWAITING_APPROVAL,
 				swap.requesterName() + " e " + swap.colleagueName() + " combinaram uma troca dos dias "
 						+ days(swap) + ", que espera sua aprovação.",
 				Notifier.SWAPS_LINK);
@@ -61,17 +62,25 @@ class SwapNotices {
 						+ day(swap.colleagueDate()) + " e trabalha no dia " + day(swap.requesterDate()) + ".");
 	}
 
+	/** Se a troca já esperava a gerência, os admins também são avisados. */
 	void cancelled(SwapRow swap) {
 		toColleague(swap, NotificationType.SWAP_CANCELLED,
 				swap.requesterName() + " cancelou a troca dos dias " + days(swap) + ".");
+		if (swap.status() == SwapStatus.PENDING_ADMIN) {
+			notifier.toAdmins(null, NotificationType.SWAP_CANCELLED, swap.requesterName() + " cancelou a troca com "
+					+ swap.colleagueName() + ", dos dias " + days(swap) + ", que esperava sua aprovação.",
+					Notifier.SWAPS_LINK);
+		}
 	}
 
 	/**
-	 * Para as duas pessoas de cada troca que deixou de valer porque a escala mudou.
+	 * Para as duas pessoas de cada troca que deixou de valer porque a escala mudou e, se ela já esperava a gerência,
+	 * para os admins.
 	 *
-	 * @param employeeToSkip quem tentou dar o passo e já viu o erro; nulo para avisar as duas
+	 * @param actor quem tentou dar o passo e já viu o erro, que não é avisado; nulo para avisar todos
 	 */
-	void invalidated(Collection<Long> ids, Long employeeToSkip) {
+	void invalidated(Collection<Long> ids, CurrentAccount actor) {
+		Long employeeToSkip = actor == null ? null : actor.employeeId();
 		if (ids.isEmpty()) {
 			return;
 		}
@@ -85,6 +94,12 @@ class SwapNotices {
 			}
 			if (!swap.colleagueId().equals(employeeToSkip)) {
 				toColleague(swap, NotificationType.SWAP_INVALIDATED, "A troca com " + swap.requesterName() + reason);
+			}
+			// Só uma troca aceita pelo colega tem resposta dele; as abertas sem ela ainda não chegaram à gerência.
+			if (swap.answeredAt() != null) {
+				notifier.toAdmins(actor == null ? null : actor.accountId(), NotificationType.SWAP_INVALIDATED,
+						"A troca entre " + swap.requesterName() + " e " + swap.colleagueName() + reason,
+						Notifier.SWAPS_LINK);
 			}
 		}
 	}

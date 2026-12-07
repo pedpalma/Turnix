@@ -51,9 +51,14 @@ public class Notifier {
 				Map.of("employee", employeeId), type, text, link);
 	}
 
-	/** Para todos os admins ativos. */
-	public void toAdmins(NotificationType type, String text, String link) {
-		insert("select id from account where active and role = 'ADMIN'", Map.of(), type, text, link);
+	/**
+	 * Para todos os admins ativos.
+	 *
+	 * @param exceptAccountId admin que fez a mudança, ou nulo
+	 */
+	public void toAdmins(Long exceptAccountId, NotificationType type, String text, String link) {
+		insert("select id from account where active and role = 'ADMIN' and id is distinct from cast(:except as bigint)",
+				Collections.singletonMap("except", exceptAccountId), type, text, link);
 	}
 
 	/** Para todas as contas ativas, menos a de quem fez a mudança. */

@@ -205,6 +205,50 @@ class NotificationTests extends AuthTestSupport {
 	}
 
 	@Test
+	void adminsLearnWhenASwapAwaitingThemEnds() throws Exception {
+		Cookie requester = sessionOf("ana.lima");
+		Cookie colleague = sessionOf("bia.reis");
+		Cookie otherAdmin = sessionOf("gerente");
+		// Antes do aceite, a gerência não tem o que saber.
+		perform(requester, request(requester), "cancel");
+		notifications(admin).andExpect(jsonPath("$.notifications").value(empty()));
+
+		Long cancelled = request(requester);
+		perform(colleague, cancelled, "accept");
+		perform(requester, cancelled, "cancel");
+		for (Cookie session : new Cookie[] { admin, otherAdmin }) {
+			notifications(session).andExpect(jsonPath("$.notifications[*].type")
+				.value(contains("SWAP_CANCELLED", "SWAP_AWAITING_APPROVAL")))
+				.andExpect(jsonPath("$.notifications[0].text").value(
+						"Ana cancelou a troca com Bia, dos dias " + DAYS + ", que esperava sua aprovação."));
+		}
+
+		jdbc.execute("delete from notification");
+		Long changed = request(requester);
+		perform(colleague, changed, "accept");
+		setWork("2026-12-20", ana);
+		for (Cookie session : new Cookie[] { admin, otherAdmin }) {
+			notifications(session).andExpect(jsonPath("$.notifications[0].text")
+				.value("A troca entre Ana e Bia, dos dias " + DAYS + ", deixou de valer porque a escala mudou."));
+		}
+
+		// Quem tentou aprovar já vê o erro; o outro admin é avisado.
+		jdbc.execute("delete from notification");
+		setWork("2026-12-20", bia);
+		jdbc.update("update assignment set status = 'OFF' where employee_id = ? and date = '2026-12-20'", id(ana));
+		Long outdated = request(requester);
+		perform(colleague, outdated, "accept");
+		jdbc.update("update assignment set status = 'OFF' where employee_id = ? and date = '2026-12-19'", id(ana));
+		jdbc.execute("delete from notification");
+		mockMvc.perform(write(post("/api/v1/swaps/" + outdated + "/approve"), "").cookie(admin))
+			.andExpect(status().isConflict());
+		notifications(admin).andExpect(jsonPath("$.notifications").value(empty()));
+		notifications(otherAdmin).andExpect(jsonPath("$.notifications[*].type").value(contains("SWAP_INVALIDATED")));
+		notifications(requester).andExpect(jsonPath("$.notifications[*].type").value(contains("SWAP_INVALIDATED")));
+		notifications(colleague).andExpect(jsonPath("$.notifications[*].type").value(contains("SWAP_INVALIDATED")));
+	}
+
+	@Test
 	void acceptingAnOutdatedSwapWarnsTheOtherPerson() throws Exception {
 		Cookie requester = sessionOf("ana.lima");
 		Cookie colleague = sessionOf("bia.reis");
