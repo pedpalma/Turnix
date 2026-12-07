@@ -13,6 +13,7 @@ import noc.schedule.changelog.Change;
 import noc.schedule.changelog.ChangeField;
 import noc.schedule.holiday.HolidayCalendar;
 import noc.schedule.schedule.MonthReader.Day;
+import noc.schedule.swap.OpenSwaps;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -20,7 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Mudanças em vários dias da escala de uma vez. Só alcançam os dias dos meses já criados. Quem chama precisa ter a
- * trava das mudanças e registra no histórico o que os métodos devolvem. Toda mudança aumenta a versão do dia.
+ * trava das mudanças e registra no histórico o que os métodos devolvem. Toda mudança aumenta a versão do dia, e as
+ * trocas abertas que envolvem um dia de uma pessoa que mudou deixam de valer.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -32,9 +34,12 @@ public class ScheduleDays {
 
 	private final HolidayCalendar holidays;
 
-	ScheduleDays(JdbcClient jdbc, HolidayCalendar holidays) {
+	private final OpenSwaps openSwaps;
+
+	ScheduleDays(JdbcClient jdbc, HolidayCalendar holidays, OpenSwaps openSwaps) {
 		this.jdbc = jdbc;
 		this.holidays = holidays;
+		this.openSwaps = openSwaps;
 	}
 
 	void create(LocalDate first, LocalDate last) {
@@ -129,13 +134,15 @@ public class ScheduleDays {
 		if (isWeekend(date)) {
 			return List.of();
 		}
-		return jdbc
+		List<Change> changes = jdbc
 			.sql("update assignment set status = :to where date = :date and status = :from returning employee_id")
 			.param("to", to)
 			.param("date", date)
 			.param("from", from)
 			.query((row, number) -> new Change(row.getLong("employee_id"), date, ChangeField.STATUS, from, to))
 			.list();
+		openSwaps.invalidate(changes);
+		return changes;
 	}
 
 	/**
@@ -143,7 +150,7 @@ public class ScheduleDays {
 	 *
 	 * @param status nula para voltar ao padrão: trabalho de segunda a sexta e folga nos fins de semana e feriados
 	 */
-	List<Change> setStatus(Long employeeId, List<LocalDate> dates, AssignmentStatus status) {
+	public List<Change> setStatus(Long employeeId, List<LocalDate> dates, AssignmentStatus status) {
 		if (status != null) {
 			return touch(replaceStatus(employeeId, dates, status));
 		}
@@ -193,13 +200,14 @@ public class ScheduleDays {
 		return changes;
 	}
 
-	/** Deixa só o que mudou de verdade e aumenta a versão dos dias. */
+	/** Deixa só o que mudou de verdade, aumenta a versão dos dias e encerra as trocas afetadas. */
 	private List<Change> touch(List<Change> changes) {
 		List<Change> real = changes.stream()
 			.filter(change -> !Objects.equals(change.oldValue(), change.newValue()))
 			.toList();
 		if (!real.isEmpty()) {
 			increaseVersion(real.stream().map(Change::date).collect(Collectors.toSet()));
+			openSwaps.invalidate(real);
 		}
 		return real;
 	}
@@ -255,7 +263,7 @@ public class ScheduleDays {
 		return jdbc.sql("select date from schedule_day order by date desc limit 1").query(LocalDate.class).optional();
 	}
 
-	static boolean isWeekend(LocalDate date) {
+	public static boolean isWeekend(LocalDate date) {
 		return date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY;
 	}
 

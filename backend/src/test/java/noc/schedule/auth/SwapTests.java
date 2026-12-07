@@ -1,0 +1,333 @@
+package noc.schedule.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasKey;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.stream.Stream;
+import noc.schedule.account.Account;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+class SwapTests extends AuthTestSupport {
+
+	private static final String SWAPS = "/api/v1/swaps";
+
+	private Cookie admin;
+
+	private Account ana;
+
+	private Account bia;
+
+	private Account caio;
+
+	/**
+	 * Dezembro publicado e janeiro em rascunho, numa quinta-feira, 17. Ana trabalha no sábado, 19; Bia, no domingo,
+	 * 20; Caio, no sábado, 26. Nos outros fins de semana e feriados, todos folgam.
+	 */
+	@BeforeEach
+	void prepareSchedule() throws Exception {
+		createAdmin("admin");
+		ana = createEmployee("ana.lima", "Ana");
+		bia = createEmployee("bia.reis", "Bia");
+		caio = createEmployee("caio.luz", "Caio");
+		jdbc.update("update employee set start_date = '2026-01-01'");
+		clock.set(Instant.parse("2026-12-17T15:00:00Z"));
+		admin = sessionOf("admin");
+		asAdmin(post("/api/v1/months"), "{\"month\": \"2026-12\"}");
+		asAdmin(post("/api/v1/months"), "{\"month\": \"2027-01\"}");
+		asAdmin(post("/api/v1/months/2026-12/publish"), "");
+		setWork("2026-12-19", ana);
+		setWork("2026-12-20", bia);
+		setWork("2026-12-26", caio);
+		jdbc.execute("truncate change_log, change_log_item");
+	}
+
+	@Test
+	void eachStepBelongsToItsRole() throws Exception {
+		Cookie employee = sessionOf("ana.lima");
+		Long id = request(employee, bia, "2026-12-19", "2026-12-20");
+
+		mockMvc.perform(get(SWAPS)).andExpect(status().isUnauthorized());
+		for (MockHttpServletRequestBuilder request : List.of(get(SWAPS + "/options"),
+				write(post(SWAPS), body(bia, "2026-12-19", "2026-12-20")), write(post(path(id, "accept")), ""),
+				write(post(path(id, "cancel")), ""))) {
+			mockMvc.perform(request.cookie(admin)).andExpect(status().isForbidden());
+		}
+		mockMvc.perform(write(post(path(id, "approve")), "").cookie(employee)).andExpect(status().isForbidden());
+		mockMvc.perform(write(post(path(id, "accept")), "").cookie(sessionOf("caio.luz")))
+			.andExpect(status().isNotFound());
+		mockMvc.perform(write(post(path(id, "accept")), "").cookie(employee))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("SWAP_CHANGED"));
+
+		createFirstAccessEmployee("davi.melo", "Davi");
+		mockMvc.perform(get(SWAPS).cookie(sessionOf("davi.melo"))).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void aSwapGoesThroughTheColleagueAndTheAdmin() throws Exception {
+		Cookie requester = sessionOf("ana.lima");
+		Cookie colleague = sessionOf("bia.reis");
+		mockMvc.perform(get(SWAPS + "/options").cookie(requester))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.dates").value(contains("2026-12-19")))
+			.andExpect(jsonPath("$.colleagues").value(empty()));
+		mockMvc.perform(get(SWAPS + "/options?date=2026-12-19").cookie(requester))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.colleagues[*].name").value(contains("Bia", "Caio")))
+			.andExpect(jsonPath("$.colleagues[0].dates").value(contains("2026-12-20")))
+			.andExpect(jsonPath("$.colleagues[1].dates").value(contains("2026-12-26")));
+
+		mockMvc.perform(write(post(SWAPS), body(bia, "2026-12-19", "2026-12-20")).cookie(requester))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.status").value("PENDING_COLLEAGUE"))
+			.andExpect(jsonPath("$.requester.name").value("Ana"))
+			.andExpect(jsonPath("$.colleague.name").value("Bia"))
+			.andExpect(jsonPath("$.actions").value(contains("CANCEL")));
+		Long id = onlyOpenSwap(colleague).andExpect(jsonPath("$.swaps[0].actions").value(contains("ACCEPT", "REJECT")))
+			.andReturn()
+			.getResponse()
+			.getContentAsString()
+			.transform(json -> ((Number) JsonPath.read(json, "$.swaps[0].id")).longValue());
+		mockMvc.perform(get(SWAPS).cookie(sessionOf("caio.luz"))).andExpect(jsonPath("$.swaps").value(empty()));
+
+		perform(colleague, id, "accept").andExpect(status().isOk())
+			.andExpect(jsonPath("$.status").value("PENDING_ADMIN"))
+			.andExpect(jsonPath("$.actions").value(empty()));
+		onlyOpenSwap(admin).andExpect(jsonPath("$.swaps[0].actions").value(contains("APPROVE", "REJECT")));
+		perform(admin, id, "approve").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+
+		assertThat(statuses("2026-12-19")).containsExactly("OFF", "WORK", "OFF");
+		assertThat(statuses("2026-12-20")).containsExactly("WORK", "OFF", "OFF");
+		mockMvc.perform(get(SWAPS).cookie(requester)).andExpect(jsonPath("$.swaps").value(empty()));
+		mockMvc.perform(get(SWAPS + "?state=closed").cookie(requester))
+			.andExpect(jsonPath("$.swaps[*].status").value(contains("APPROVED")))
+			.andExpect(jsonPath("$.hasMore").value(false));
+		mockMvc.perform(get("/api/v1/change-log").cookie(sessionOf("caio.luz")))
+			.andExpect(jsonPath("$.entries[*].action").value(contains("SWAP_APPROVED")))
+			.andExpect(jsonPath("$.entries[0].items[*].person").value(contains("Ana", "Ana", "Bia", "Bia")))
+			.andExpect(jsonPath("$.entries[0].items[*].firstDate")
+				.value(contains("2026-12-19", "2026-12-20", "2026-12-19", "2026-12-20")))
+			.andExpect(jsonPath("$.entries[0].items[*].newValue").value(contains("OFF", "WORK", "WORK", "OFF")));
+	}
+
+	@Test
+	void onlyOffersDaysThatCanStillBeSwapped() throws Exception {
+		Cookie requester = sessionOf("ana.lima");
+		// Já passou, e janeiro está em rascunho.
+		setWork("2026-12-13", ana);
+		jdbc.update("update assignment set status = 'WORK' where employee_id = ? and date = '2027-01-02'", id(ana));
+
+		for (String[] wrong : new String[][] { { "requesterDate", "2026-12-20", "2026-12-26" },
+				{ "requesterDate", "2026-12-13", "2026-12-20" }, { "requesterDate", "2027-01-02", "2026-12-20" },
+				{ "requesterDate", "2026-12-22", "2026-12-20" }, { "colleagueDate", "2026-12-19", "2026-12-26" },
+				{ "colleagueDate", "2026-12-19", "2026-12-19" } }) {
+			mockMvc.perform(write(post(SWAPS), body(bia, wrong[1], wrong[2])).cookie(requester))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors", hasKey(wrong[0])));
+		}
+		mockMvc.perform(write(post(SWAPS), body(ana, "2026-12-19", "2026-12-26")).cookie(requester))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors", hasKey("colleagueId")));
+		mockMvc.perform(get(SWAPS + "/options?date=2026-12-20").cookie(requester))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors", hasKey("date")));
+		assertThat(jdbc.queryForObject("select count(*) from swap_request", Integer.class)).isZero();
+	}
+
+	@Test
+	void theSameDayOfAPersonIsInOneOpenSwapAtATime() throws Exception {
+		Cookie requester = sessionOf("ana.lima");
+		Cookie other = sessionOf("caio.luz");
+		Long id = request(requester, bia, "2026-12-19", "2026-12-20");
+
+		mockMvc.perform(write(post(SWAPS), body(caio, "2026-12-19", "2026-12-26")).cookie(requester))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors", hasKey("requesterDate")));
+		mockMvc.perform(get(SWAPS + "/options?date=2026-12-26").cookie(other))
+			.andExpect(jsonPath("$.colleagues").value(empty()));
+
+		perform(requester, id, "cancel").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+		mockMvc.perform(get(SWAPS + "/options?date=2026-12-26").cookie(other))
+			.andExpect(jsonPath("$.colleagues[*].name").value(contains("Ana", "Bia")));
+	}
+
+	@Test
+	void theColleagueOrTheAdminRejectAtTheirStep() throws Exception {
+		Cookie requester = sessionOf("ana.lima");
+		Cookie colleague = sessionOf("bia.reis");
+		Long first = request(requester, bia, "2026-12-19", "2026-12-20");
+		perform(colleague, first, "reject").andExpect(status().isOk())
+			.andExpect(jsonPath("$.status").value("REJECTED_BY_COLLEAGUE"));
+		perform(admin, first, "reject").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("SWAP_CHANGED"));
+
+		Long second = request(requester, bia, "2026-12-19", "2026-12-20");
+		perform(colleague, second, "accept").andExpect(status().isOk());
+		perform(colleague, second, "reject").andExpect(status().isConflict());
+		perform(admin, second, "reject").andExpect(status().isOk())
+			.andExpect(jsonPath("$.status").value("REJECTED_BY_ADMIN"));
+
+		assertThat(statuses("2026-12-19")).containsExactly("WORK", "OFF", "OFF");
+		assertThat(statuses("2026-12-20")).containsExactly("OFF", "WORK", "OFF");
+	}
+
+	@Test
+	void aChangeInTheScheduleEndsTheSwap() throws Exception {
+		Long id = request(sessionOf("ana.lima"), bia, "2026-12-19", "2026-12-20");
+		perform(sessionOf("bia.reis"), id, "accept").andExpect(status().isOk());
+
+		asAdmin(patch("/api/v1/assignments"), "{\"days\": [" + special("2026-12-20", bia, "OFF") + "]}");
+
+		perform(admin, id, "approve").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("SWAP_INVALIDATED"));
+		mockMvc.perform(get(SWAPS + "?state=closed").cookie(admin))
+			.andExpect(jsonPath("$.swaps[*].status").value(contains("INVALIDATED")));
+		assertThat(statuses("2026-12-19")).containsExactly("WORK", "OFF", "OFF");
+	}
+
+	@Test
+	void acceptingChecksTheScheduleAgain() throws Exception {
+		Long id = request(sessionOf("ana.lima"), bia, "2026-12-19", "2026-12-20");
+		// Uma mudança que não passou pelo sistema, como a de um backup restaurado.
+		jdbc.update("update assignment set status = 'VACATION' where employee_id = ? and date = '2026-12-20'",
+				id(bia));
+
+		perform(sessionOf("bia.reis"), id, "accept").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("SWAP_INVALIDATED"));
+		assertThat(swapStatus(id)).isEqualTo("INVALIDATED");
+	}
+
+	@Test
+	void aSwapEndsWhenOneOfItsDaysArrives() throws Exception {
+		Cookie colleague = sessionOf("bia.reis");
+		Long id = request(sessionOf("ana.lima"), bia, "2026-12-19", "2026-12-20");
+		clock.set(Instant.parse("2026-12-19T12:00:00Z"));
+
+		mockMvc.perform(get(SWAPS).cookie(colleague)).andExpect(jsonPath("$.swaps").value(empty()));
+		mockMvc.perform(get(SWAPS + "?state=closed").cookie(colleague))
+			.andExpect(jsonPath("$.swaps[0].status").value("INVALIDATED"))
+			.andExpect(jsonPath("$.swaps[0].actions").value(empty()));
+		perform(colleague, id, "accept").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("SWAP_INVALIDATED"));
+		assertThat(swapStatus(id)).isEqualTo("INVALIDATED");
+	}
+
+	@Test
+	void deactivatingAPersonEndsTheirOpenSwaps() throws Exception {
+		Long id = request(sessionOf("ana.lima"), bia, "2026-12-19", "2026-12-20");
+		asAdmin(post("/api/v1/accounts/" + bia.getId() + "/deactivate"), "");
+		assertThat(swapStatus(id)).isEqualTo("INVALIDATED");
+	}
+
+	@Test
+	void simultaneousApprovalsChangeTheScheduleOnce() throws Exception {
+		createAdmin("outro.admin");
+		List<Cookie> admins = List.of(admin, sessionOf("outro.admin"));
+		Long id = request(sessionOf("ana.lima"), bia, "2026-12-19", "2026-12-20");
+		perform(sessionOf("bia.reis"), id, "accept").andExpect(status().isOk());
+
+		var start = new CyclicBarrier(2);
+		try (var executor = Executors.newFixedThreadPool(2)) {
+			var results = admins.stream().map(session -> executor.submit(() -> {
+				start.await();
+				return perform(session, id, "approve").andReturn().getResponse().getStatus();
+			})).toList();
+			assertThat(List.of(results.get(0).get(), results.get(1).get())).containsExactlyInAnyOrder(200, 409);
+		}
+		assertThat(statuses("2026-12-19")).containsExactly("OFF", "WORK", "OFF");
+		assertThat(jdbc.queryForObject("select count(*) from change_log", Integer.class)).isOne();
+	}
+
+	@Test
+	void rejectsAnUnknownListState() throws Exception {
+		mockMvc.perform(get(SWAPS + "?state=all").cookie(admin))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors", hasKey("state")));
+	}
+
+	private Long request(Cookie session, Account colleague, String requesterDate, String colleagueDate)
+			throws Exception {
+		String json = mockMvc
+			.perform(write(post(SWAPS), body(colleague, requesterDate, colleagueDate)).cookie(session))
+			.andExpect(status().isCreated())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		return ((Number) JsonPath.read(json, "$.id")).longValue();
+	}
+
+	private ResultActions perform(Cookie session, Long id, String action) throws Exception {
+		return mockMvc.perform(write(post(path(id, action)), "").cookie(session));
+	}
+
+	private ResultActions onlyOpenSwap(Cookie session) throws Exception {
+		return mockMvc.perform(get(SWAPS).cookie(session))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.swaps.length()").value(1));
+	}
+
+	private static String path(Long id, String action) {
+		return SWAPS + "/" + id + "/" + action;
+	}
+
+	private static String body(Account colleague, String requesterDate, String colleagueDate) {
+		return """
+				{"colleagueId": %d, "requesterDate": "%s", "colleagueDate": "%s"}
+				""".formatted(id(colleague), requesterDate, colleagueDate);
+	}
+
+	private void setWork(String date, Account... people) throws Exception {
+		asAdmin(patch("/api/v1/assignments"), "{\"days\": [" + special(date,
+				Arrays.stream(people).flatMap(person -> Stream.of(person, "WORK")).toArray()) + "]}");
+	}
+
+	private String special(String date, Object... peopleAndStatuses) {
+		StringBuilder assignments = new StringBuilder();
+		for (int i = 0; i < peopleAndStatuses.length; i += 2) {
+			if (i > 0) {
+				assignments.append(", ");
+			}
+			assignments.append("{\"employeeId\": %d, \"status\": \"%s\"}"
+				.formatted(id((Account) peopleAndStatuses[i]), peopleAndStatuses[i + 1]));
+		}
+		int version = jdbc.queryForObject("select version from schedule_day where date = ?::date", Integer.class,
+				date);
+		return "{\"date\": \"%s\", \"version\": %d, \"assignments\": [%s]}".formatted(date, version, assignments);
+	}
+
+	private void asAdmin(MockHttpServletRequestBuilder request, String body) throws Exception {
+		mockMvc.perform(write(request, body).cookie(admin)).andExpect(status().is2xxSuccessful());
+	}
+
+	/** Situações de Ana, Bia e Caio, nessa ordem. */
+	private List<String> statuses(String date) {
+		return jdbc.queryForList("select a.status from assignment a join employee e on e.id = a.employee_id "
+				+ "where a.date = ?::date order by e.name", String.class, date);
+	}
+
+	private String swapStatus(Long id) {
+		return jdbc.queryForObject("select status from swap_request where id = ?", String.class, id);
+	}
+
+	private static Long id(Account account) {
+		return account.getEmployee().getId();
+	}
+
+}

@@ -25,6 +25,9 @@ public enum ChangeAction {
 	/** Distribuição do trabalho em vários fins de semana e feriados de uma vez. */
 	SPECIAL_DAYS_CHANGED,
 
+	/** Troca aprovada: duas pessoas trocam a situação em dois dias. */
+	SWAP_APPROVED,
+
 	BACKUP_CREATED, BACKUP_RESTORED;
 
 	/** Como a ação aparece para a equipe, que não vê contas nem a ordem do plantão. */

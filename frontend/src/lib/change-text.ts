@@ -38,6 +38,7 @@ const actionTexts: Record<
   STANDARD_RESTORED: ({ items }) =>
     `voltou ${peopleOf(items)} ao padrão da escala`,
   SPECIAL_DAYS_CHANGED: () => "mudou fins de semana e feriados",
+  SWAP_APPROVED: ({ items }) => `aprovou a troca de ${peopleOf(items)}`,
   BACKUP_CREATED: () => "baixou um backup",
   BACKUP_RESTORED: () => "restaurou um backup",
 };
