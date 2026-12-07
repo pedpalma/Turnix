@@ -10,8 +10,9 @@ import { isSpecial, joinNames, nameFinder } from "@/lib/schedule";
 import { Attention } from "./attention";
 import { Highlight } from "./highlight";
 import { NextDays } from "./next-days";
+import { SwapsSummary } from "./swaps-summary";
 import { UpcomingHolidays } from "./upcoming-holidays";
-import { untilText } from "./texts";
+import { untilText } from "@/lib/texts";
 
 export function Home() {
   const { role } = useAccount();
@@ -30,6 +31,7 @@ export function Home() {
             </div>
             <div className="grid gap-5">
               {role === "ADMIN" && <Attention dashboard={data} />}
+              <SwapsSummary />
               <UpcomingHolidays dashboard={data} />
             </div>
           </div>

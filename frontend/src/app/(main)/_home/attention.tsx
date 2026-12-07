@@ -8,7 +8,7 @@ import { formatDay, formatPeriod } from "@/lib/dates";
 import { dayHref, type Dashboard, type Warning } from "@/lib/dashboard";
 import { nameFinder } from "@/lib/schedule";
 
-import { capitalize } from "./texts";
+import { capitalize } from "@/lib/texts";
 
 /** Avisos da escala publicada, a partir de hoje. Só para admin. */
 export function Attention({ dashboard }: { dashboard: Dashboard }) {

@@ -10,7 +10,7 @@ import { dayHref, type Dashboard } from "@/lib/dashboard";
 import type { Day } from "@/lib/months";
 import { joinNames, nameFinder, statusLabels } from "@/lib/schedule";
 
-import { capitalize, relativeDay, shortDate } from "./texts";
+import { capitalize, relativeDay, shortDate } from "@/lib/texts";
 
 /** Painel azul com o próximo fim de semana ou feriado. */
 export function Highlight({ dashboard }: { dashboard: Dashboard }) {
