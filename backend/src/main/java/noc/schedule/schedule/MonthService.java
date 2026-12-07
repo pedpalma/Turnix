@@ -21,6 +21,8 @@ import noc.schedule.changelog.Change;
 import noc.schedule.changelog.ChangeAction;
 import noc.schedule.changelog.ChangeField;
 import noc.schedule.changelog.ChangeLog;
+import noc.schedule.notification.NotificationType;
+import noc.schedule.notification.Notifier;
 import noc.schedule.oncall.OnCallService;
 import noc.schedule.schedule.MonthReader.Day;
 import noc.schedule.schedule.MonthReader.Person;
@@ -50,16 +52,19 @@ class MonthService {
 
 	private final ChangeLog changeLog;
 
+	private final Notifier notifier;
+
 	private final Clock clock;
 
 	MonthService(ScheduleMonthRepository months, ScheduleDays days, MonthReader reader, OnCallService onCall,
-			ChangeLock changeLock, ChangeLog changeLog, Clock clock) {
+			ChangeLock changeLock, ChangeLog changeLog, Notifier notifier, Clock clock) {
 		this.months = months;
 		this.days = days;
 		this.reader = reader;
 		this.onCall = onCall;
 		this.changeLock = changeLock;
 		this.changeLog = changeLog;
+		this.notifier = notifier;
 		this.clock = clock;
 	}
 
@@ -160,6 +165,8 @@ class MonthService {
 		// O histórico consulta no banco quais meses a equipe já vê, e este é um deles.
 		months.flush();
 		recordStatus(current, ChangeAction.MONTH_PUBLISHED, requested, MonthStatus.DRAFT, MonthStatus.PUBLISHED);
+		notifier.toEveryone(current.accountId(), NotificationType.MONTH_PUBLISHED,
+				"A escala de " + NAME.format(requested) + " foi publicada.", "/schedule?month=" + requested);
 		return MonthResponse.of(month);
 	}
 

@@ -42,7 +42,7 @@ class SwapService {
 	private static final String OFFER_MESSAGE = "Escolha um fim de semana ou feriado de um mês publicado, a partir de "
 			+ "amanhã, em que você trabalha e que não esteja em outra troca aberta.";
 
-	private static final String SELECT = "select s.id, s.status, s.requester_id, r.name as requester_name, "
+	static final String SELECT = "select s.id, s.status, s.requester_id, r.name as requester_name, "
 			+ "s.colleague_id, c.name as colleague_name, s.requester_date, s.colleague_date, s.created_at, "
 			+ "s.answered_at, s.decided_at from swap_request s join employee r on r.id = s.requester_id "
 			+ "join employee c on c.id = s.colleague_id ";
@@ -51,7 +51,7 @@ class SwapService {
 	private static final String STILL_OPEN = "(s." + OpenSwaps.OPEN
 			+ " and least(s.requester_date, s.colleague_date) > :today)";
 
-	private static final RowMapper<SwapRow> ROW = (row, number) -> new SwapRow(row.getLong("id"),
+	static final RowMapper<SwapRow> ROW = (row, number) -> new SwapRow(row.getLong("id"),
 			SwapStatus.valueOf(row.getString("status")), row.getLong("requester_id"), row.getString("requester_name"),
 			row.getLong("colleague_id"), row.getString("colleague_name"),
 			row.getObject("requester_date", LocalDate.class), row.getObject("colleague_date", LocalDate.class),
@@ -71,16 +71,19 @@ class SwapService {
 
 	private final ChangeLog changeLog;
 
+	private final SwapNotices notices;
+
 	private final Clock clock;
 
 	SwapService(JdbcClient jdbc, ScheduleDays days, HolidayCalendar holidays, OpenSwaps openSwaps,
-			ChangeLock changeLock, ChangeLog changeLog, Clock clock) {
+			ChangeLock changeLock, ChangeLog changeLog, SwapNotices notices, Clock clock) {
 		this.jdbc = jdbc;
 		this.days = days;
 		this.holidays = holidays;
 		this.openSwaps = openSwaps;
 		this.changeLock = changeLock;
 		this.changeLog = changeLog;
+		this.notices = notices;
 		this.clock = clock;
 	}
 
@@ -171,18 +174,21 @@ class SwapService {
 			.param("now", now())
 			.query(Long.class)
 			.single();
-		return SwapResponse.of(find(id).orElseThrow(), current, today);
+		SwapRow created = find(id).orElseThrow();
+		notices.requested(created);
+		return SwapResponse.of(created, current, today);
 	}
 
 	/** O colega aceita, e a troca segue para a gerência, se a escala ainda permitir. */
 	@Transactional(noRollbackFor = SwapInvalidatedException.class)
 	public SwapResponse accept(CurrentAccount current, Long id) {
 		SwapRow swap = forChange(current, id, SwapAction.ACCEPT);
-		checkSchedule(swap);
+		checkSchedule(current, swap);
 		jdbc.sql("update swap_request set status = 'PENDING_ADMIN', answered_at = :now where id = :id")
 			.param("now", now())
 			.param("id", id)
 			.update();
+		notices.accepted(swap);
 		return reload(current, id);
 	}
 
@@ -190,7 +196,7 @@ class SwapService {
 	@Transactional(noRollbackFor = SwapInvalidatedException.class)
 	public SwapResponse approve(CurrentAccount current, Long id) {
 		SwapRow swap = forChange(current, id, SwapAction.APPROVE);
-		checkSchedule(swap);
+		checkSchedule(current, swap);
 		// Antes da escala: a troca já aprovada não é encerrada pela mudança que ela mesma faz.
 		decide(id, SwapStatus.APPROVED, current);
 		List<Change> changes = new ArrayList<>();
@@ -199,6 +205,7 @@ class SwapService {
 		changes.addAll(days.setStatus(swap.colleagueId(), List.of(swap.colleagueDate()), AssignmentStatus.OFF));
 		changes.addAll(days.setStatus(swap.requesterId(), List.of(swap.colleagueDate()), AssignmentStatus.WORK));
 		changeLog.record(current.accountId(), ChangeAction.SWAP_APPROVED, changes);
+		notices.approved(swap);
 		return reload(current, id);
 	}
 
@@ -211,20 +218,23 @@ class SwapService {
 				.param("now", now())
 				.param("id", id)
 				.update();
+			notices.rejectedByColleague(swap);
 		}
 		else {
 			decide(id, SwapStatus.REJECTED_BY_ADMIN, current);
+			notices.rejectedByAdmin(swap);
 		}
 		return reload(current, id);
 	}
 
 	@Transactional(noRollbackFor = SwapInvalidatedException.class)
 	public SwapResponse cancel(CurrentAccount current, Long id) {
-		forChange(current, id, SwapAction.CANCEL);
+		SwapRow swap = forChange(current, id, SwapAction.CANCEL);
 		jdbc.sql("update swap_request set status = 'CANCELLED', decided_at = :now where id = :id")
 			.param("now", now())
 			.param("id", id)
 			.update();
+		notices.cancelled(swap);
 		return reload(current, id);
 	}
 
@@ -246,8 +256,11 @@ class SwapService {
 		return swap;
 	}
 
-	/** Confere de novo a escala dos dois dias. Se ela mudou, a troca deixa de valer. */
-	private void checkSchedule(SwapRow swap) {
+	/**
+	 * Confere de novo a escala dos dois dias. Se ela mudou, a troca deixa de valer, e a outra pessoa é avisada; quem
+	 * tentou dar o passo vê o erro.
+	 */
+	private void checkSchedule(CurrentAccount current, SwapRow swap) {
 		Map<LocalDate, String> holidayNames = holidays.between(
 				Collections.min(List.of(swap.requesterDate(), swap.colleagueDate())),
 				Collections.max(List.of(swap.requesterDate(), swap.colleagueDate())));
@@ -272,6 +285,7 @@ class SwapService {
 				.param("now", now())
 				.param("id", swap.id())
 				.update();
+			notices.invalidated(List.of(swap.id()), current.employeeId());
 			throw new SwapInvalidatedException();
 		}
 	}

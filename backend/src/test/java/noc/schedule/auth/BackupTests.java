@@ -95,7 +95,7 @@ class BackupTests extends AuthTestSupport {
 		byte[] backup = download();
 		Map<String, List<String>> before = snapshot(backup);
 		assertThat(before.keySet()).containsExactlyInAnyOrderElementsOf(tablesExcept("session",
-				"flyway_schema_history"));
+				"notification", "flyway_schema_history"));
 
 		// Tudo isto se perde na restauração.
 		clock.set(Instant.parse("2026-12-18T15:00:00Z"));
@@ -104,6 +104,8 @@ class BackupTests extends AuthTestSupport {
 		createEmployee("caio.reis", "Caio");
 		perform(delete("/api/v1/holidays/2026-12-24"), "").andExpect(status().isNoContent());
 		perform(post("/api/v1/months"), "{\"month\": \"2027-01\"}").andExpect(status().isCreated());
+		jdbc.update("insert into notification (account_id, type, text, link, created_at) select id, "
+				+ "'MONTH_PUBLISHED', 'Aviso', '/', now() from account");
 
 		verify(backup).andExpect(status().isOk())
 			.andExpect(jsonPath("$.createdAt").value("2026-12-17T15:00:00Z"))
@@ -122,6 +124,7 @@ class BackupTests extends AuthTestSupport {
 				(table, rows) -> rows.stream().filter(row -> !row.contains("change_log_id=" + restoredLog.getFirst() + ","))
 					.toList());
 		assertThat(after).isEqualTo(before);
+		assertThat(jdbc.queryForObject("select count(*) from notification", Integer.class)).isZero();
 
 		// Todas as sessões terminaram, e as senhas são as do backup.
 		me(admin).andExpect(status().isUnauthorized());

@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import noc.schedule.notification.Notifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -28,15 +29,21 @@ public class ChangeLog {
 
 	private final JdbcTemplate batch;
 
+	private final Notifier notifier;
+
 	private final Clock clock;
 
-	ChangeLog(JdbcClient jdbc, JdbcTemplate batch, Clock clock) {
+	ChangeLog(JdbcClient jdbc, JdbcTemplate batch, Notifier notifier, Clock clock) {
 		this.jdbc = jdbc;
 		this.batch = batch;
+		this.notifier = notifier;
 		this.clock = clock;
 	}
 
-	/** Registra uma mudança da escala. Sem nenhum valor diferente, nada é registrado. */
+	/**
+	 * Registra uma mudança da escala e avisa as pessoas que ela atinge em meses publicados. Sem nenhum valor
+	 * diferente, nada é registrado.
+	 */
 	public void record(Long accountId, ChangeAction action, List<Change> changes) {
 		record(accountId, action, null, changes);
 	}
@@ -65,6 +72,9 @@ public class ChangeLog {
 		}
 		if (!byTeam.get(true).isEmpty()) {
 			insert(accountId, action.forTeam(), Visibility.TEAM, null, byTeam.get(true));
+			if (action.notifiesPeople()) {
+				notifier.scheduleChanged(byTeam.get(true));
+			}
 		}
 	}
 

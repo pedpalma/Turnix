@@ -30,6 +30,19 @@ public enum ChangeAction {
 
 	BACKUP_CREATED, BACKUP_RESTORED;
 
+	/**
+	 * Se quem teve a situação ou o plantão mudados em um mês publicado recebe um aviso. A troca aprovada tem aviso
+	 * próprio. Na desativação, quem sai já não recebe avisos, mas o plantão dele passa a outras pessoas.
+	 */
+	boolean notifiesPeople() {
+		return switch (this) {
+			case ACCOUNT_DEACTIVATED, ROTATION_CHANGED, HOLIDAY_ADDED, HOLIDAY_REMOVED, DAY_CHANGED, VACATION_ADDED, ABSENCE_ADDED,
+					STANDARD_RESTORED, SPECIAL_DAYS_CHANGED ->
+				true;
+			default -> false;
+		};
+	}
+
 	/** Como a ação aparece para a equipe, que não vê contas nem a ordem do plantão. */
 	ChangeAction forTeam() {
 		return switch (this) {

@@ -21,16 +21,19 @@ public class OpenSwaps {
 
 	private final JdbcClient jdbc;
 
+	private final SwapNotices notices;
+
 	private final Clock clock;
 
-	OpenSwaps(JdbcClient jdbc, Clock clock) {
+	OpenSwaps(JdbcClient jdbc, SwapNotices notices, Clock clock) {
 		this.jdbc = jdbc;
+		this.notices = notices;
 		this.clock = clock;
 	}
 
 	/**
-	 * Encerra as trocas abertas que envolvem um dia de uma pessoa que mudou. Chamado a cada mudança da escala, na
-	 * mesma transação.
+	 * Encerra as trocas abertas que envolvem um dia de uma pessoa que mudou e avisa as duas pessoas de cada uma.
+	 * Chamado a cada mudança da escala, na mesma transação.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void invalidate(Collection<Change> changes) {
@@ -41,6 +44,8 @@ public class OpenSwaps {
 		if (changed.isEmpty()) {
 			return;
 		}
+		// Uma troca com um dia que já chegou terminou por isso, não pela mudança: fica de fora dos avisos.
+		expire(LocalDate.now(clock));
 		List<Long> ids = jdbc.sql("select id, requester_id, colleague_id, requester_date, colleague_date "
 				+ "from swap_request where " + OPEN)
 			.query(OpenSwap.class)
@@ -54,6 +59,7 @@ public class OpenSwaps {
 				.param("now", clock.instant().atOffset(ZoneOffset.UTC))
 				.param("ids", ids)
 				.update();
+			notices.invalidated(ids, null);
 		}
 	}
 
