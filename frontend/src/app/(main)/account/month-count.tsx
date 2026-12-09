@@ -49,7 +49,12 @@ export function MonthCount() {
         <p className="mt-2">Nenhum mês foi publicado ainda.</p>
       ) : count.data ? (
         <>
-          <div className="mt-3 overflow-x-auto">
+          <div
+            role="region"
+            aria-label="Tabela da contagem"
+            tabIndex={0}
+            className="mt-3 overflow-x-auto focus-visible:-outline-offset-3"
+          >
             <table className="w-full text-left tabular-nums">
               <thead className="text-sm text-muted-foreground">
                 <tr>

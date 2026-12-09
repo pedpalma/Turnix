@@ -15,12 +15,12 @@ export default function AccountPage() {
   return (
     <>
       <AccountHeading />
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <div className="grid gap-5">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5">
           <MonthCount />
           <RecentChanges />
         </div>
-        <div className="grid gap-5">
+        <div className="grid grid-cols-1 gap-5">
           <Panel>
             <h2 className="mb-4">Trocar senha</h2>
             <ResetOnHide>
