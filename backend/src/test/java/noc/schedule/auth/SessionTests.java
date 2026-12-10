@@ -2,6 +2,7 @@ package noc.schedule.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,11 +25,11 @@ class SessionTests extends AuthTestSupport {
 	private AdminAccountService adminAccounts;
 
 	@Test
-	void expiresAfterThirtyDaysWithoutUse() throws Exception {
+	void expiresAfterAnHourWithoutUse() throws Exception {
 		createAdmin("admin");
 		Cookie session = sessionOf("admin");
 
-		clock.advance(Duration.ofDays(30));
+		clock.advance(Duration.ofHours(1));
 
 		me(session).andExpect(status().isUnauthorized());
 	}
@@ -39,12 +40,30 @@ class SessionTests extends AuthTestSupport {
 		Cookie session = sessionOf("admin");
 		me(session).andExpect(status().isOk()).andExpect(header().doesNotExist("Set-Cookie"));
 
-		clock.advance(Duration.ofDays(29));
+		clock.advance(Duration.ofMinutes(59));
 		me(session).andExpect(status().isOk())
-			.andExpect(header().string("Set-Cookie", containsString("session=" + session.getValue())));
+			.andExpect(header().string("Set-Cookie", containsString("session=" + session.getValue())))
+			.andExpect(header().string("Set-Cookie", containsString("Max-Age=3600")));
 
-		clock.advance(Duration.ofDays(29));
+		clock.advance(Duration.ofMinutes(59));
 		me(session).andExpect(status().isOk());
+	}
+
+	@Test
+	void requestsTheSiteMakesAloneDoNotCountAsUse() throws Exception {
+		createAdmin("admin");
+		Cookie session = sessionOf("admin");
+
+		// O sininho consulta a cada minuto, mesmo sem ninguém na frente da tela.
+		for (int minute = 0; minute < 59; minute++) {
+			clock.advance(Duration.ofMinutes(1));
+			mockMvc.perform(get("/api/v1/notifications").cookie(session).header("X-Background-Request", "true"))
+				.andExpect(status().isOk())
+				.andExpect(header().doesNotExist("Set-Cookie"));
+		}
+		clock.advance(Duration.ofMinutes(1));
+
+		me(session).andExpect(status().isUnauthorized());
 	}
 
 	@Test

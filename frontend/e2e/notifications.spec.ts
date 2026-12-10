@@ -144,6 +144,30 @@ test("um aviso novo chega sozinho e atualiza as telas", async ({
   ).toBeVisible();
 });
 
+test("a consulta periódica sem ninguém usando o site não renova a sessão", async ({
+  page,
+}) => {
+  await page.clock.install({ time: "2026-12-17T15:00:00Z" });
+  const background = new Map<string, string | undefined>();
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/v1/")) {
+      background.set(pathname, request.headers()["x-background-request"]);
+    }
+  });
+  await page.goto("/");
+  await expect(bell(page)).toBeVisible();
+  expect(background.get("/api/v1/auth/me")).toBeUndefined();
+
+  background.delete("/api/v1/notifications");
+  await page.clock.runFor(61_000);
+  await expect.poll(() => background.get("/api/v1/notifications")).toBe("true");
+
+  await page.getByRole("link", { name: "Trocas" }).first().click();
+  await expect.poll(() => background.has("/api/v1/swaps")).toBe(true);
+  expect(background.get("/api/v1/swaps")).toBeUndefined();
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`o sininho é acessível no tema ${colorScheme === "light" ? "claro" : "escuro"}`, async ({
     page,
