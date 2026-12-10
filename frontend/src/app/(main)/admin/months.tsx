@@ -5,6 +5,7 @@ import { useRef, useState, type RefObject } from "react";
 
 import { Loading, LoadError } from "@/components/loading";
 import { PublishMonthDialog } from "@/components/publish-month-dialog";
+import { useAccount } from "@/components/session-gate";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
@@ -45,6 +46,7 @@ type MonthsEditorProps = {
 function MonthsEditor({ months, creatable, headingRef }: MonthsEditorProps) {
   const focusFallback = useFocusFallback(headingRef);
   const create = useCreateMonth();
+  const canEdit = useAccount().role === "ADMIN";
   const [publishing, setPublishing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -64,8 +66,9 @@ function MonthsEditor({ months, creatable, headingRef }: MonthsEditorProps) {
       <FormError error={create.error} />
       {months.length === 0 ? (
         <p className="mt-4">
-          Nenhum mês foi criado ainda. Comece pelo atual ou pelo próximo: depois
-          do primeiro, só dá para criar os seguintes.
+          {canEdit
+            ? "Nenhum mês foi criado ainda. Comece pelo atual ou pelo próximo: depois do primeiro, só dá para criar os seguintes."
+            : "Nenhum mês foi criado ainda."}
         </p>
       ) : (
         <ul className="mt-2 divide-y">
@@ -88,7 +91,7 @@ function MonthsEditor({ months, creatable, headingRef }: MonthsEditorProps) {
               >
                 Ver<span className="sr-only"> {formatMonth(month)}</span>
               </Link>
-              {month === months[firstDraft]?.month && (
+              {canEdit && month === months[firstDraft]?.month && (
                 <Button
                   variant="link"
                   onClick={(event) => {

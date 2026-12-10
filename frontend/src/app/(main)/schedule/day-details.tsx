@@ -26,7 +26,8 @@ export function DayDetails({ month, day, today }: DayDetailsProps) {
   const isAdmin = role === "ADMIN";
   // Só aparece nos dias que a pessoa pode oferecer em uma troca.
   const canSwap =
-    useSwapOptions(null, !isAdmin).data?.dates.includes(day.date) ?? false;
+    useSwapOptions(null, role === "EMPLOYEE").data?.dates.includes(day.date) ??
+    false;
   const hasNotch = isAdmin || canSwap;
   const nameOf = nameFinder(month, ownEmployeeId);
   const { date, holiday, onCallEmployeeId, note, assignments } = day;

@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { useRef, useState, type RefObject } from "react";
 
 import { Loading, LoadError } from "@/components/loading";
+import { useAccount } from "@/components/session-gate";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -37,6 +38,7 @@ function HolidaysPanel({ today }: { today: string }) {
   // O ano pode virar com a tela aberta.
   const year = Math.max(chosenYear, currentYear);
   const [adding, setAdding] = useState(false);
+  const canEdit = useAccount().role === "ADMIN";
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   return (
@@ -45,20 +47,26 @@ function HolidaysPanel({ today }: { today: string }) {
         <h2 ref={headingRef} tabIndex={-1}>
           Feriados
         </h2>
-        <Dialog open={adding} onOpenChange={setAdding} disablePointerDismissal>
-          <DialogTrigger render={<Button variant="link" />}>
-            Adicionar feriado
-          </DialogTrigger>
-          <DialogContent title="Adicionar feriado">
-            <AddForm
-              today={today}
-              onAdded={({ date }) => {
-                setYear(Number(date.slice(0, 4)));
-                setAdding(false);
-              }}
-            />
-          </DialogContent>
-        </Dialog>
+        {canEdit && (
+          <Dialog
+            open={adding}
+            onOpenChange={setAdding}
+            disablePointerDismissal
+          >
+            <DialogTrigger render={<Button variant="link" />}>
+              Adicionar feriado
+            </DialogTrigger>
+            <DialogContent title="Adicionar feriado">
+              <AddForm
+                today={today}
+                onAdded={({ date }) => {
+                  setYear(Number(date.slice(0, 4)));
+                  setAdding(false);
+                }}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
       <ChoiceGroup
         legend="Ano"
@@ -95,6 +103,7 @@ function HolidayList({ year, today, headingRef }: HolidayListProps) {
     refetch,
   } = useHolidays(year);
   const remove = useRemoveHoliday();
+  const canEdit = useAccount().role === "ADMIN";
   const focusFallback = useFocusFallback(headingRef);
 
   if (!holidays) {
@@ -142,7 +151,7 @@ function HolidayList({ year, today, headingRef }: HolidayListProps) {
                   {source === "NATIONAL" && ", nacional"}
                 </p>
               </div>
-              {removable && (
+              {canEdit && removable && (
                 <Button
                   variant="link"
                   onClick={() => {

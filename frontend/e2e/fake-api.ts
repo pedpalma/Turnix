@@ -6,7 +6,7 @@ export type Account = {
   employeeId: number | null;
   username: string;
   name: string | null;
-  role: "ADMIN" | "EMPLOYEE";
+  role: "ADMIN" | "EMPLOYEE" | "HR";
   mustChangePassword: boolean;
 };
 
@@ -45,8 +45,17 @@ export const admin: Account = {
   mustChangePassword: false,
 };
 
+export const hr: Account = {
+  id: 9,
+  employeeId: null,
+  username: "rh.lopes",
+  name: null,
+  role: "HR",
+  mustChangePassword: false,
+};
+
 const accounts = new Map(
-  [ana, admin].map((account) => [account.username, account]),
+  [ana, admin, hr].map((account) => [account.username, account]),
 );
 
 /** Conteúdo do backup que a API simulada gera e aceita. */
@@ -395,7 +404,12 @@ export class FakeApi {
       );
       return;
     }
-    if (current.role !== "ADMIN") {
+    // O RH consulta o mesmo que o admin, menos o backup, e não muda nada.
+    const canRead =
+      current.role === "HR" &&
+      route.request().method() === "GET" &&
+      !path.startsWith("/backups");
+    if (current.role !== "ADMIN" && !canRead) {
       await problem(route, 403, "FORBIDDEN", "Você não tem permissão.");
       return;
     }
@@ -499,7 +513,7 @@ export class FakeApi {
   private async showMonths(route: Route, current: Account, path: string) {
     const isAdmin = current.role === "ADMIN";
     const visible = this.months.filter(
-      ({ status }) => isAdmin || status === "PUBLISHED",
+      ({ status }) => current.role !== "EMPLOYEE" || status === "PUBLISHED",
     );
     if (path === "/months") {
       await route.fulfill({

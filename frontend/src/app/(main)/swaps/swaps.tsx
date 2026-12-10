@@ -17,7 +17,8 @@ import { SwapCard } from "./swap-card";
 
 export function Swaps() {
   const { employeeId } = useAccount();
-  const isAdmin = employeeId === null;
+  // Admin e RH veem as trocas da equipe toda.
+  const seesAll = employeeId === null;
   const [state, setState] = useState<SwapState>("open");
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -41,7 +42,7 @@ export function Swaps() {
         <h1 ref={headingRef} tabIndex={-1}>
           Trocas
         </h1>
-        {isAdmin ? (
+        {seesAll ? (
           tabs
         ) : (
           <RequestSwap render={<Button />} onRequested={() => setState("open")}>
@@ -49,7 +50,7 @@ export function Swaps() {
           </RequestSwap>
         )}
       </div>
-      {isAdmin ? (
+      {seesAll ? (
         <SwapList key={state} state={state} fallbackRef={headingRef} />
       ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_350px]">
@@ -72,7 +73,8 @@ type SwapListProps = {
 
 function SwapList({ state, fallbackRef }: SwapListProps) {
   const { employeeId } = useAccount();
-  const isAdmin = employeeId === null;
+  // Admin e RH veem as trocas da equipe toda.
+  const seesAll = employeeId === null;
   const {
     data,
     error,
@@ -109,7 +111,7 @@ function SwapList({ state, fallbackRef }: SwapListProps) {
           </h2>
           {state === "open" && (
             <p className="mt-1 text-muted-foreground">
-              {isAdmin
+              {seesAll
                 ? "Os pedidos da equipe aparecem aqui."
                 : "Para trocar um dia, escolha um dos seus próximos dias de trabalho."}
             </p>
@@ -118,7 +120,7 @@ function SwapList({ state, fallbackRef }: SwapListProps) {
       ) : (
         <div
           className={
-            isAdmin
+            seesAll
               ? "grid items-start gap-4 xl:grid-cols-2 xl:gap-5"
               : "grid gap-4"
           }

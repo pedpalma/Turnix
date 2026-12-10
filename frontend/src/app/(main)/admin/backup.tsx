@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useAccount } from "@/components/session-gate";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -17,7 +18,12 @@ import {
 } from "@/lib/backups";
 import { formatDateTime } from "@/lib/dates";
 
+/** Só o admin baixa e restaura. */
 export function Backup() {
+  return useAccount().role === "ADMIN" && <BackupPanel />;
+}
+
+function BackupPanel() {
   const download = useDownloadBackup();
 
   return (

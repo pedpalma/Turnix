@@ -29,7 +29,7 @@ import { UnsavedChanges } from "./unsaved-changes";
 export function Schedule() {
   const today = useToday();
   const requested = useSearchParams().get("month");
-  const isAdmin = useAccount().role === "ADMIN";
+  const { role } = useAccount();
   const { data, errorUpdateCount, isFetching, refetch } = useMonths();
 
   if (!data || !today) {
@@ -55,7 +55,7 @@ export function Schedule() {
       <>
         <h1>Escala</h1>
         <Panel className="mt-6">
-          {isAdmin ? (
+          {role === "ADMIN" ? (
             <p>
               Nenhum mês foi criado ainda. Crie o primeiro na{" "}
               <Link
@@ -66,6 +66,8 @@ export function Schedule() {
               </Link>
               .
             </p>
+          ) : role === "HR" ? (
+            <p>Nenhum mês foi criado ainda.</p>
           ) : (
             <p>Nenhum mês foi publicado ainda.</p>
           )}
@@ -319,7 +321,7 @@ type DraftNoticeProps = {
   hasUnsavedChanges: boolean;
 };
 
-/** Só o admin recebe rascunhos da API. */
+/** Só admin e RH recebem rascunhos da API; só o admin publica. */
 function DraftNotice({
   months,
   index,
@@ -332,6 +334,7 @@ function DraftNotice({
   const openerRef = useRef<HTMLElement | null>(null);
   const { month, status } = months[index];
   const firstDraft = months.find((item) => item.status === "DRAFT")?.month;
+  const canPublish = useAccount().role === "ADMIN";
 
   return (
     <>
@@ -341,7 +344,7 @@ function DraftNotice({
             <strong className="font-semibold">Rascunho.</strong> A equipe só vê{" "}
             {formatMonth(month)} depois da publicação.
           </p>
-          {month === firstDraft && hasUnsavedChanges ? (
+          {!canPublish ? null : month === firstDraft && hasUnsavedChanges ? (
             <p>Salve ou descarte as mudanças antes de publicar.</p>
           ) : month === firstDraft ? (
             <Button

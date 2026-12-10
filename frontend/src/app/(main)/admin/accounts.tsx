@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { useAccount } from "@/components/session-gate";
 import { Button } from "@/components/ui/button";
 
 import { AccountDialog, type Step } from "./account-dialog";
@@ -12,6 +13,7 @@ export function Accounts() {
   const [open, setOpen] = useState(false);
   const openerRef = useRef<Element | null>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const canEdit = useAccount().role === "ADMIN";
 
   function show(next: Step) {
     if (!open) {
@@ -25,9 +27,11 @@ export function Accounts() {
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1>Gerência</h1>
-        <Button ref={addButtonRef} onClick={() => show({ kind: "create" })}>
-          Adicionar conta
-        </Button>
+        {canEdit && (
+          <Button ref={addButtonRef} onClick={() => show({ kind: "create" })}>
+            Adicionar conta
+          </Button>
+        )}
       </div>
       <AccountList onSelect={show} />
       <AccountDialog

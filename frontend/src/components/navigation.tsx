@@ -11,12 +11,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useAccount } from "@/components/session-gate";
+import { seesEverything } from "@/lib/session";
 import { isWaiting, useSwaps } from "@/lib/swaps";
 
 type NavigationItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Só para admin e RH. */
   adminOnly?: boolean;
 };
 
@@ -30,8 +32,8 @@ const items: NavigationItem[] = [
 /** Menu principal: no topo em telas largas, fixo embaixo no celular. */
 export function Navigation() {
   const pathname = usePathname();
-  const isAdmin = useAccount().role === "ADMIN";
-  const visibleItems = items.filter((item) => isAdmin || !item.adminOnly);
+  const allowed = seesEverything(useAccount().role);
+  const visibleItems = items.filter((item) => allowed || !item.adminOnly);
   const waiting = useSwaps("open").data?.swaps.filter(isWaiting).length ?? 0;
   return (
     <nav

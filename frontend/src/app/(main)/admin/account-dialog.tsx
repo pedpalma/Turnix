@@ -25,7 +25,7 @@ import {
   type ManagedAccount,
 } from "@/lib/accounts";
 import { weekdayNames, weekdays, type Weekday } from "@/lib/schedule-rules";
-import { displayName, type Account } from "@/lib/session";
+import { displayName, roleLabels, type Account } from "@/lib/session";
 import { capitalize } from "@/lib/texts";
 
 export type Step =
@@ -194,8 +194,9 @@ function CreateForm({
         name="role"
         value={role}
         options={[
-          { value: "EMPLOYEE", label: "Funcionário" },
-          { value: "ADMIN", label: "Administrador" },
+          { value: "EMPLOYEE", label: roleLabels.EMPLOYEE },
+          { value: "ADMIN", label: roleLabels.ADMIN },
+          { value: "HR", label: roleLabels.HR },
         ]}
         onValueChange={(value) => {
           setRole(value);
@@ -227,7 +228,9 @@ function CreateForm({
         </div>
       ) : (
         <p className="text-muted-foreground">
-          Cuida das contas e não aparece na escala.
+          {role === "ADMIN"
+            ? "Cuida da escala e das contas e não aparece na escala."
+            : "Vê toda a escala, as contas e o histórico, sem mudar nada, e não aparece na escala."}
         </p>
       )}
       {isEmployee && (
