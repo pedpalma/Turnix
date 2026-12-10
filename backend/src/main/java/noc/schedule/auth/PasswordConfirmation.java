@@ -2,6 +2,8 @@ package noc.schedule.auth;
 
 import noc.schedule.account.Account;
 import noc.schedule.account.AccountRepository;
+import noc.schedule.audit.AuditLog;
+import noc.schedule.audit.AuditType;
 import noc.schedule.auth.AttemptLimiter.Attempt;
 import noc.schedule.auth.AttemptLimiter.Limit;
 import noc.schedule.web.ApiException;
@@ -18,10 +20,14 @@ public class PasswordConfirmation {
 
 	private final AttemptLimiter limiter;
 
-	PasswordConfirmation(AccountRepository accounts, PasswordEncoder passwordEncoder, AttemptLimiter limiter) {
+	private final AuditLog audit;
+
+	PasswordConfirmation(AccountRepository accounts, PasswordEncoder passwordEncoder, AttemptLimiter limiter,
+			AuditLog audit) {
 		this.accounts = accounts;
 		this.passwordEncoder = passwordEncoder;
 		this.limiter = limiter;
+		this.audit = audit;
 	}
 
 	/** @param field campo do formulário que recebe a mensagem de erro */
@@ -43,6 +49,9 @@ public class PasswordConfirmation {
 			throw ex;
 		}
 		if (!matches) {
+			if (attempt.blocks()) {
+				audit.record(AuditType.PASSWORD_BLOCKED, current, null);
+			}
 			throw ApiException.invalidField(field, "A senha está incorreta.");
 		}
 		attempt.succeed(key);

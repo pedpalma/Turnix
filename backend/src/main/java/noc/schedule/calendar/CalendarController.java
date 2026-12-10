@@ -2,6 +2,8 @@ package noc.schedule.calendar;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import noc.schedule.audit.AuditLog;
+import noc.schedule.audit.AuditType;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.calendar.CalendarService.LinkResponse;
 import org.springframework.http.CacheControl;
@@ -23,8 +25,11 @@ class CalendarController {
 
 	private final CalendarService calendarService;
 
-	CalendarController(CalendarService calendarService) {
+	private final AuditLog audit;
+
+	CalendarController(CalendarService calendarService, AuditLog audit) {
 		this.calendarService = calendarService;
+		this.audit = audit;
 	}
 
 	@Operation(summary = "Mostra o link do calendário de quem entrou",
@@ -37,7 +42,10 @@ class CalendarController {
 	@Operation(summary = "Gera outro link do calendário", description = "O anterior deixa de funcionar na hora.")
 	@PostMapping("/link")
 	LinkResponse renew(@AuthenticationPrincipal CurrentAccount current) {
-		return calendarService.renew(current);
+		boolean replaced = calendarService.link(current).path() != null;
+		LinkResponse link = calendarService.renew(current);
+		audit.record(replaced ? AuditType.CALENDAR_LINK_REPLACED : AuditType.CALENDAR_LINK_CREATED, current, null);
+		return link;
 	}
 
 	@Operation(summary = "O calendário de uma pessoa, no formato iCalendar",

@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.YearMonth;
+import noc.schedule.audit.AuditLog;
+import noc.schedule.audit.AuditType;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.schedule.MonthService.CountResponse;
 import noc.schedule.schedule.MonthService.MonthDetailsResponse;
@@ -33,8 +35,11 @@ class MonthController {
 
 	private final MonthService monthService;
 
-	MonthController(MonthService monthService) {
+	private final AuditLog audit;
+
+	MonthController(MonthService monthService, AuditLog audit) {
 		this.monthService = monthService;
+		this.audit = audit;
 	}
 
 	@Operation(summary = "Lista os meses em ordem", description = "Funcionários só recebem os publicados.")
@@ -67,6 +72,7 @@ class MonthController {
 	ResponseEntity<byte[]> spreadsheet(@AuthenticationPrincipal CurrentAccount current,
 			@PathVariable YearMonth month) {
 		Spreadsheet spreadsheet = monthService.spreadsheet(current, month);
+		audit.record(AuditType.SPREADSHEET_EXPORTED, current, month.toString());
 		return ResponseEntity.ok()
 			.contentType(MediaType.parseMediaType(MonthSpreadsheet.CONTENT_TYPE))
 			.header(HttpHeaders.CONTENT_DISPOSITION,

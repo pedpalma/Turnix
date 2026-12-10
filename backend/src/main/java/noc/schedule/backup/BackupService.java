@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import javax.sql.DataSource;
+import noc.schedule.audit.AuditLog;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.backup.BackupFile.Contents;
@@ -41,8 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class BackupService {
 
 	/**
-	 * Em uma ordem que respeita as chaves estrangeiras. Só ficam de fora session, notification e
-	 * flyway_schema_history: uma tabela nova precisa entrar aqui, ou o teste do backup falha.
+	 * Em uma ordem que respeita as chaves estrangeiras. Só ficam de fora session, notification, audit_event e
+	 * flyway_schema_history: uma tabela nova precisa entrar aqui, ou o teste do backup falha. A auditoria não entra no
+	 * arquivo nem é apagada na restauração.
 	 */
 	static final List<String> TABLES = List.of("employee", "account", "holiday", "on_call_turn", "schedule_month",
 			"schedule_day", "assignment", "swap_request", "change_log", "change_log_item", "schedule_rules");
@@ -67,14 +69,23 @@ public class BackupService {
 
 	private final BackupProperties properties;
 
+	private final AuditLog audit;
+
 	BackupService(JdbcClient jdbc, DataSource dataSource, ChangeLock changeLock, ChangeLog changeLog, Clock clock,
-			BackupProperties properties) {
+			BackupProperties properties, AuditLog audit) {
 		this.jdbc = jdbc;
 		this.dataSource = dataSource;
 		this.changeLock = changeLock;
 		this.changeLog = changeLog;
 		this.clock = clock;
 		this.properties = properties;
+		this.audit = audit;
+	}
+
+	/** Se a conta existe, depois de uma restauração. */
+	@Transactional(readOnly = true)
+	boolean accountExists(Long id) {
+		return jdbc.sql("select count(*) from account where id = :id").param("id", id).query(Long.class).single() > 0;
 	}
 
 	@Transactional
@@ -126,6 +137,8 @@ public class BackupService {
 		for (String table : TABLES) {
 			restartIdentity(table);
 		}
+
+		audit.forgetMissingAccounts();
 
 		// Quem restaurou só aparece como autor se a mesma conta existir no backup. Senão, o usuário fica no registro.
 		Long author = jdbc.sql("select id from account where id = :id and username = :username")

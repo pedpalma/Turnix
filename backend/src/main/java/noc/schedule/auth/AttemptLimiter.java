@@ -43,10 +43,13 @@ class AttemptLimiter {
 				throw new TooManyAttemptsException(Duration.between(now, attempts.blockedUntil));
 			}
 		}
+		boolean blocks = false;
 		for (Limit limit : limits) {
-			attemptsByKey.computeIfAbsent(limit.key(), key -> new Attempts()).add(now, limit.max());
+			Attempts attempts = attemptsByKey.computeIfAbsent(limit.key(), key -> new Attempts());
+			attempts.add(now, limit.max());
+			blocks |= attempts.isBlocked(now);
 		}
-		return new Attempt(now, List.of(limits));
+		return new Attempt(now, List.of(limits), blocks);
 	}
 
 	synchronized void clear() {
@@ -62,9 +65,20 @@ class AttemptLimiter {
 
 		private final List<Limit> limits;
 
-		private Attempt(Instant startedAt, List<Limit> limits) {
+		private final boolean blocks;
+
+		private Attempt(Instant startedAt, List<Limit> limits, boolean blocks) {
 			this.startedAt = startedAt;
 			this.limits = limits;
+			this.blocks = blocks;
+		}
+
+		/**
+		 * Se esta tentativa, caso a senha esteja errada, atingiu o limite e começou um bloqueio. Uma tentativa
+		 * simultânea com a senha certa ainda pode desfazer esse bloqueio.
+		 */
+		boolean blocks() {
+			return blocks;
 		}
 
 		/** A senha não chegou a ser recusada: a tentativa deixa de contar. */
