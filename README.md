@@ -37,6 +37,12 @@ Para rodar outra cópia do sistema ao mesmo tempo, defina no `.env` dela outro `
 | `make test-api` | Roda os testes da API; precisa do Java 21 e do Docker |
 | `make test-web` | Roda os testes da web; precisa do Node 24 |
 
+## Versões
+
+- **Numeração:** cada versão é uma tag `vX.Y.Z` no Git. `Z` sobe em correções, `Y` em funções novas e `X` em mudanças que exigem cuidado na atualização.
+- **Lançar:** na `main`, `git tag -a v1.0.0 -m "v1.0.0"` e `git push origin v1.0.0`. As notas da versão saem de `gh release create v1.0.0 --generate-notes`.
+- **No site:** `make up` e `make dev` gravam no build a saída de `git describe --tags`, que aparece no fim da página da conta. Numa tag, é o nome dela; depois dela, vem seguida do número de commits e do início do hash (`v1.0.0-3-gabc1234`), e de `-dirty` quando há mudanças sem commit. Sem o `make`, defina `APP_VERSION`; sem ela, aparece `dev`.
+
 ## Acesso
 
 - **Primeira conta:** com o banco no ar, crie um admin com `make admin-create`. A senha provisória aparece uma única vez e precisa ser trocada no primeiro acesso.
