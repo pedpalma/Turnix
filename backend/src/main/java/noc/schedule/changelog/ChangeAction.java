@@ -28,6 +28,9 @@ public enum ChangeAction {
 	/** Troca aprovada: duas pessoas trocam a situação em dois dias. */
 	SWAP_APPROVED,
 
+	/** Folga fixa ligada ou desligada, com o efeito nos rascunhos. */
+	FIXED_DAYS_OFF_CHANGED,
+
 	BACKUP_CREATED, BACKUP_RESTORED;
 
 	/**

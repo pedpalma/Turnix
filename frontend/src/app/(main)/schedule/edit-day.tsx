@@ -19,7 +19,13 @@ import {
   type MonthDetails,
 } from "@/lib/months";
 import { nameFinder } from "@/lib/schedule";
-import { describeEmpty, describeOnCallAway, emptyDates } from "@/lib/warnings";
+import {
+  describeEmpty,
+  describeMissingWeekdaysOff,
+  describeOnCallAway,
+  emptyDates,
+  newMissingWeekdaysOff,
+} from "@/lib/warnings";
 
 const statusOptions: [AssignmentStatus, string][] = [
   ["WORK", "Trabalha"],
@@ -169,6 +175,16 @@ function EditForm({
         messages={[
           ...describeEmpty(emptyDates([edited])),
           ...describeOnCallAway([edited], nameOf),
+          ...describeMissingWeekdaysOff(
+            newMissingWeekdaysOff(
+              month.days,
+              month.days.map((other) =>
+                other.date === edited.date ? edited : other,
+              ),
+              month.people,
+            ),
+            nameOf,
+          ),
         ]}
       />
     </DialogForm>

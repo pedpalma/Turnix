@@ -17,9 +17,9 @@ class MonthCountTests {
 
 	private static final YearMonth AUGUST = YearMonth.of(2027, 8);
 
-	private static final Person ANA = new Person(1L, "Ana");
+	private static final Person ANA = new Person(1L, "Ana", null);
 
-	private static final Person BIA = new Person(2L, "Bia");
+	private static final Person BIA = new Person(2L, "Bia", null);
 
 	@Test
 	void aWeekendCountsInTheMonthOfItsSunday() {

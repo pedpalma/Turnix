@@ -5,10 +5,11 @@ import { useToday } from "@/lib/today";
 import type { AssignmentStatus, Day, Person } from "@/lib/months";
 
 export type Warning = {
-  kind: "NOBODY_WORKING" | "ON_CALL_AWAY";
+  kind: "NOBODY_WORKING" | "ON_CALL_AWAY" | "NO_WEEKDAY_OFF";
+  /** De segunda a sexta, nos de folga fixa. */
   firstDate: string;
   lastDate: string;
-  /** Só nos de plantão. */
+  /** Nos de plantão e de folga fixa. */
   employeeId: number | null;
   status: "VACATION" | "ABSENCE" | null;
 };

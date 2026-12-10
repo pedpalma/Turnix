@@ -6,6 +6,8 @@ export type ChangeItem = {
   field:
     | "USERNAME"
     | "NAME"
+    | "FIXED_DAY_OFF"
+    | "FIXED_DAYS_OFF"
     | "ROTATION"
     | "MONTH"
     | "HOLIDAY"
@@ -52,6 +54,7 @@ export type ChangeEntry = {
     | "STANDARD_RESTORED"
     | "SPECIAL_DAYS_CHANGED"
     | "SWAP_APPROVED"
+    | "FIXED_DAYS_OFF_CHANGED"
     | "BACKUP_CREATED"
     | "BACKUP_RESTORED";
   /** Conta que foi mudada, nas ações de gestão de contas. */

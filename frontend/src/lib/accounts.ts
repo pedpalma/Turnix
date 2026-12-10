@@ -10,10 +10,15 @@ import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { refreshMonths } from "@/lib/months";
 import { onCallQuery } from "@/lib/on-call";
+import type { Weekday } from "@/lib/schedule-rules";
 import { sessionQuery, type Account } from "@/lib/session";
 
 /** Conta vista por um admin. */
-export type ManagedAccount = Omit<Account, "employeeId"> & { active: boolean };
+export type ManagedAccount = Omit<Account, "employeeId"> & {
+  active: boolean;
+  /** Dia de folga fixa, mesmo com a folga fixa desligada. Nulo para admin. */
+  fixedDayOff: Weekday | null;
+};
 
 /** A senha provisória só vem nesta resposta: depois, nem a API sabe qual é. */
 export type AccountAccess = {
@@ -25,6 +30,7 @@ type NewAccount = {
   role: Account["role"];
   username: string;
   name?: string;
+  fixedDayOff?: Weekday | null;
   /** Vazia para a API sortear uma. */
   provisionalPassword: string;
 };
@@ -89,7 +95,11 @@ export function useUpdateAccount({ id }: ManagedAccount) {
   const refresh = useRefreshAccounts();
   return useMutation({
     mutationKey: changeKey,
-    mutationFn: (changes: { username: string; name?: string }) =>
+    mutationFn: (changes: {
+      username: string;
+      name?: string;
+      fixedDayOff?: Weekday | null;
+    }) =>
       api<ManagedAccount>(`/accounts/${id}`, { method: "PUT", body: changes }),
     onSuccess: () => {
       notify("Conta salva.");

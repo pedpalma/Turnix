@@ -5,6 +5,7 @@ import { ResetOnHide } from "@/components/reset-on-hide";
 
 import { Accounts } from "./accounts";
 import { Backup } from "./backup";
+import { FixedDaysOff } from "./fixed-days-off";
 import { Holidays } from "./holidays";
 import { Months } from "./months";
 import { OnCallRotation } from "./on-call-rotation";
@@ -20,6 +21,7 @@ export default function AdminPage() {
           <div className="grid gap-5">
             <Months />
             <OnCallRotation />
+            <FixedDaysOff />
           </div>
           <div className="grid gap-5">
             <Holidays />

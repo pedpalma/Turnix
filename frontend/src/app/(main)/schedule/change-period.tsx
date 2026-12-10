@@ -17,7 +17,8 @@ import {
   type PeriodStatus,
   type Person,
 } from "@/lib/months";
-import { isSpecial, joinNames } from "@/lib/schedule";
+import { isSpecial, joinNames, weekdayIndex } from "@/lib/schedule";
+import { weekdays } from "@/lib/schedule-rules";
 import { describeEmpty, describeOnCallAway, emptyDates } from "@/lib/warnings";
 
 type ChangePeriodProps = {
@@ -181,6 +182,13 @@ function warningsFor(
   status: PeriodStatus,
   people: Person[],
 ) {
+  const fixedDayOff =
+    people.find((person) => person.employeeId === employeeId)?.fixedDayOff ??
+    null;
+  const isOff = (day: Day) =>
+    isSpecial(day) ||
+    (fixedDayOff !== null &&
+      weekdayIndex(day.date) === weekdays.indexOf(fixedDayOff));
   const changed = days.map((day) => ({
     ...day,
     assignments: day.assignments.map((assignment) =>
@@ -188,7 +196,7 @@ function warningsFor(
         ? {
             employeeId,
             status:
-              status !== "STANDARD" ? status : isSpecial(day) ? "OFF" : "WORK",
+              status !== "STANDARD" ? status : isOff(day) ? "OFF" : "WORK",
           }
         : assignment,
     ) as Day["assignments"],

@@ -10,6 +10,7 @@ import {
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { formatMonth } from "@/lib/dates";
+import type { Weekday } from "@/lib/schedule-rules";
 
 export type Month = {
   /** "2030-01" */
@@ -19,7 +20,12 @@ export type Month = {
 
 export type AssignmentStatus = "WORK" | "OFF" | "VACATION" | "ABSENCE";
 
-export type Person = { employeeId: number; name: string };
+export type Person = {
+  employeeId: number;
+  name: string;
+  /** Nulo se a pessoa não tem folga fixa ou se a folga fixa está desligada. */
+  fixedDayOff: Weekday | null;
+};
 
 export type Day = {
   date: string;

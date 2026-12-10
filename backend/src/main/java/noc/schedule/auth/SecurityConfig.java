@@ -51,7 +51,7 @@ class SecurityConfig {
 				.requestMatchers("/api/v1/auth/**")
 				.authenticated()
 				.requestMatchers("/api/v1/accounts/**", "/api/v1/holidays/**", "/api/v1/on-call/**",
-						"/api/v1/days/**", "/api/v1/assignments/**", "/api/v1/backups/**")
+						"/api/v1/days/**", "/api/v1/assignments/**", "/api/v1/backups/**", "/api/v1/schedule-rules")
 				.hasRole("ADMIN")
 				.requestMatchers(HttpMethod.POST, "/api/v1/months/**")
 				.hasRole("ADMIN")

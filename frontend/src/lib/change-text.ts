@@ -7,6 +7,7 @@ import {
   formatPeriod,
 } from "@/lib/dates";
 import { joinNames } from "@/lib/schedule";
+import { weekdayNames, type Weekday } from "@/lib/schedule-rules";
 
 const statusNames: Record<string, string> = {
   WORK: "trabalho",
@@ -39,6 +40,10 @@ const actionTexts: Record<
     `voltou ${peopleOf(items)} ao padrão da escala`,
   SPECIAL_DAYS_CHANGED: () => "mudou fins de semana e feriados",
   SWAP_APPROVED: ({ items }) => `aprovou a troca de ${peopleOf(items)}`,
+  FIXED_DAYS_OFF_CHANGED: ({ items }) =>
+    items.find(({ field }) => field === "FIXED_DAYS_OFF")?.newValue === "true"
+      ? "ligou a folga fixa"
+      : "desligou a folga fixa",
   BACKUP_CREATED: () => "baixou um backup",
   BACKUP_RESTORED: () => "restaurou um backup",
 };
@@ -87,6 +92,10 @@ export function describeItems({ action, createdAt, items }: ChangeEntry) {
           : `Usuário: ${transition(oldValue, newValue)}`;
       case "NAME":
         return `Nome: ${transition(oldValue, newValue)}`;
+      case "FIXED_DAY_OFF":
+        return `Folga fixa: ${transition(weekdayOf(oldValue), weekdayOf(newValue) ?? "nenhuma")}`;
+      case "FIXED_DAYS_OFF":
+        return [];
       case "ROTATION":
         return `Ordem do plantão: ${transition(oldValue, newValue)}`;
       case "HOLIDAY":
@@ -105,6 +114,10 @@ export function describeItems({ action, createdAt, items }: ChangeEntry) {
         return `Plantão, ${period}: ${transition(oldValue ?? "ninguém", newValue ?? "ninguém")}`;
     }
   });
+}
+
+function weekdayOf(value: string | null) {
+  return value === null ? null : weekdayNames[value as Weekday];
 }
 
 function transition(oldValue: string | null, newValue: string | null) {

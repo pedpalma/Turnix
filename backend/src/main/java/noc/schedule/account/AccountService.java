@@ -1,6 +1,7 @@
 package noc.schedule.account;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -17,6 +18,7 @@ import noc.schedule.changelog.ChangeField;
 import noc.schedule.changelog.ChangeLog;
 import noc.schedule.oncall.OnCallService;
 import noc.schedule.schedule.ScheduleDays;
+import noc.schedule.schedule.ScheduleRules;
 import noc.schedule.web.ApiException;
 import noc.schedule.web.DisplayNames;
 import org.springframework.http.HttpStatus;
@@ -47,13 +49,15 @@ class AccountService {
 
 	private final CalendarService calendar;
 
+	private final ScheduleRules rules;
+
 	private final PasswordEncoder passwordEncoder;
 
 	private final Clock clock;
 
 	AccountService(AccountRepository accounts, EmployeeRepository employees, SessionRepository sessions,
 			ChangeLock changeLock, ChangeLog changeLog, OnCallService onCall, ScheduleDays scheduleDays,
-			CalendarService calendar, PasswordEncoder passwordEncoder, Clock clock) {
+			CalendarService calendar, ScheduleRules rules, PasswordEncoder passwordEncoder, Clock clock) {
 		this.accounts = accounts;
 		this.employees = employees;
 		this.sessions = sessions;
@@ -62,6 +66,7 @@ class AccountService {
 		this.onCall = onCall;
 		this.scheduleDays = scheduleDays;
 		this.calendar = calendar;
+		this.rules = rules;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
 	}
@@ -71,10 +76,13 @@ class AccountService {
 		return accounts.findAllForListing().stream().map(AccountResponse::of).toList();
 	}
 
-	/** @param rawPassword senha provisória escolhida pelo admin; vazia para o sistema sortear */
+	/**
+	 * @param rawFixedDayOff dia útil de folga fixa, como MONDAY; nulo para nenhum
+	 * @param rawPassword senha provisória escolhida pelo admin; vazia para o sistema sortear
+	 */
 	@Transactional
 	public AccountAccess create(CurrentAccount current, String rawRole, String rawUsername, String rawName,
-			String rawPassword) {
+			String rawFixedDayOff, String rawPassword) {
 		changeLock.acquire(current);
 		Role role = parseRole(rawRole);
 		String username = normalizeUsername(rawUsername);
@@ -88,6 +96,7 @@ class AccountService {
 		else {
 			checkName(role, name, NO_ID, errors);
 		}
+		DayOfWeek fixedDayOff = fixedDayOff(role, rawFixedDayOff, errors);
 		checkUsername(username, NO_ID, errors);
 		checkPassword(password, errors);
 		failIfAny(errors);
@@ -101,7 +110,11 @@ class AccountService {
 		}
 		else {
 			Employee employee = new Employee(name, LocalDate.now(clock));
+			employee.changeFixedDayOff(fixedDayOff);
 			changes.add(Change.of(ChangeField.NAME, null, name));
+			if (fixedDayOff != null) {
+				changes.add(Change.of(ChangeField.FIXED_DAY_OFF, null, fixedDayOff.name()));
+			}
 			changes.addAll(join(employee));
 			account = Account.employee(username, hash, employee);
 		}
@@ -110,8 +123,15 @@ class AccountService {
 		return new AccountAccess(AccountResponse.of(account), password);
 	}
 
+	/**
+	 * Uma folga fixa nova muda os rascunhos a partir de hoje, se a folga fixa está ligada. Os meses publicados não
+	 * mudam.
+	 *
+	 * @param rawFixedDayOff dia útil de folga fixa, como MONDAY; nulo para nenhum
+	 */
 	@Transactional
-	public AccountResponse update(CurrentAccount current, Long id, String rawUsername, String rawName) {
+	public AccountResponse update(CurrentAccount current, Long id, String rawUsername, String rawName,
+			String rawFixedDayOff) {
 		Account account = findForChange(current, id);
 		String username = normalizeUsername(rawUsername);
 		String name = DisplayNames.normalize(rawName);
@@ -119,6 +139,7 @@ class AccountService {
 		Map<String, String> errors = new LinkedHashMap<>();
 		checkName(account.getRole(), name, account.getRole() == Role.ADMIN ? NO_ID : account.getEmployee().getId(),
 				errors);
+		DayOfWeek fixedDayOff = fixedDayOff(account.getRole(), rawFixedDayOff, errors);
 		checkUsername(username, id, errors);
 		failIfAny(errors);
 
@@ -130,6 +151,9 @@ class AccountService {
 		if (account.getRole() == Role.EMPLOYEE && !name.equals(account.getEmployee().getName())) {
 			changes.add(Change.of(ChangeField.NAME, account.getEmployee().getName(), name));
 			account.getEmployee().rename(name);
+		}
+		if (account.getRole() == Role.EMPLOYEE && fixedDayOff != account.getEmployee().getFixedDayOff()) {
+			changes.addAll(changeFixedDayOff(account.getEmployee(), fixedDayOff));
 		}
 		if (!changes.isEmpty()) {
 			changeLog.recordAccount(current.accountId(), ChangeAction.ACCOUNT_UPDATED, id, changes);
@@ -203,6 +227,20 @@ class AccountService {
 		return AccountResponse.of(account);
 	}
 
+	private List<Change> changeFixedDayOff(Employee employee, DayOfWeek day) {
+		DayOfWeek old = employee.getFixedDayOff();
+		List<Change> changes = new ArrayList<>();
+		changes.add(Change.of(ChangeField.FIXED_DAY_OFF, old == null ? null : old.name(),
+				day == null ? null : day.name()));
+		employee.changeFixedDayOff(day);
+		// A escala lê o dia no banco.
+		employees.saveAndFlush(employee);
+		if (rules.fixedDaysOff()) {
+			changes.addAll(scheduleDays.moveFixedDayOff(employee.getId(), old, day, LocalDate.now(clock)));
+		}
+		return changes;
+	}
+
 	/** Coloca a pessoa nos meses já criados, a partir de hoje. */
 	private List<Change> join(Employee employee) {
 		employees.saveAndFlush(employee);
@@ -244,6 +282,26 @@ class AccountService {
 				.ifPresent(existing -> errors.put("name", "Já existe " + existing.getName()
 						+ ". Inclua algo para diferenciar, como uma inicial."));
 		}
+	}
+
+	/** Só funcionário tem folga fixa, e só de segunda a sexta. */
+	private static DayOfWeek fixedDayOff(Role role, String rawDay, Map<String, String> errors) {
+		if (rawDay == null || rawDay.isBlank()) {
+			return null;
+		}
+		if (role == Role.ADMIN) {
+			errors.put("fixedDayOff", "A conta de admin não aparece na escala e não tem folga fixa.");
+			return null;
+		}
+		DayOfWeek day = Arrays.stream(DayOfWeek.values())
+			.filter(value -> value.name().equals(rawDay))
+			.findFirst()
+			.orElse(null);
+		if (day == null || day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) {
+			errors.put("fixedDayOff", "Escolha um dia de segunda a sexta.");
+			return null;
+		}
+		return day;
 	}
 
 	private static void checkPassword(String password, Map<String, String> errors) {

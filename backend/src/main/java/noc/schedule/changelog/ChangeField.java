@@ -4,6 +4,12 @@ public enum ChangeField {
 
 	USERNAME, NAME,
 
+	/** Dia de folga fixa da pessoa, como MONDAY. */
+	FIXED_DAY_OFF,
+
+	/** Se a folga fixa está ligada: true ou false. */
+	FIXED_DAYS_OFF,
+
 	/** Ids dos funcionários separados por vírgula, a começar por quem fica na próxima semana. */
 	ROTATION,
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useId, useState, type ComponentProps } from "react";
 
 import { useAccount } from "@/components/session-gate";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
 import { fieldErrors } from "@/components/ui/form-error";
+import { SelectRow } from "@/components/ui/select";
 import {
   useCreateAccount,
   useDeactivateAccount,
@@ -23,7 +24,9 @@ import {
   type AccountAccess,
   type ManagedAccount,
 } from "@/lib/accounts";
+import { weekdayNames, weekdays, type Weekday } from "@/lib/schedule-rules";
 import { displayName, type Account } from "@/lib/session";
+import { capitalize } from "@/lib/texts";
 
 export type Step =
   | { kind: "create" }
@@ -166,7 +169,7 @@ function CreateForm({
     <DialogForm
       error={create.error}
       fields={[
-        ...(isEmployee ? ["name"] : []),
+        ...(isEmployee ? ["name", "fixedDayOff"] : []),
         "username",
         "provisionalPassword",
       ]}
@@ -179,6 +182,7 @@ function CreateForm({
             role,
             username,
             name: isEmployee ? name : undefined,
+            fixedDayOff: isEmployee ? fixedDayOffOf(data) : undefined,
             provisionalPassword: String(data.get("provisionalPassword")),
           },
           { onSuccess: onCreated },
@@ -226,6 +230,9 @@ function CreateForm({
           Cuida das contas e não aparece na escala.
         </p>
       )}
+      {isEmployee && (
+        <FixedDayOffField defaultValue={null} error={fields.fixedDayOff} />
+      )}
       <Field
         {...usernameProps}
         placeholder={isEmployee ? "nome.sobrenome" : undefined}
@@ -236,6 +243,47 @@ function CreateForm({
       <ProvisionalPasswordField error={fields.provisionalPassword} />
     </DialogForm>
   );
+}
+
+function FixedDayOffField({
+  defaultValue,
+  error,
+}: {
+  defaultValue: Weekday | null;
+  error?: string;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <SelectRow
+        label="Folga fixa"
+        name="fixedDayOff"
+        defaultValue={defaultValue ?? ""}
+        aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
+        aria-invalid={error ? true : undefined}
+      >
+        <option value="">Nenhuma</option>
+        {weekdays.map((day) => (
+          <option key={day} value={day}>
+            {capitalize(weekdayNames[day])}
+          </option>
+        ))}
+      </SelectRow>
+      <p id={`${id}-hint`} className="mt-1.5 text-sm text-muted-foreground">
+        Só vale com a folga fixa ligada. Muda os rascunhos a partir de hoje; os
+        meses publicados não mudam.
+      </p>
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 font-medium text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function fixedDayOffOf(data: FormData) {
+  return (String(data.get("fixedDayOff") ?? "") || null) as Weekday | null;
 }
 
 /** Primeiro nome e último sobrenome, sem acentos: "José Carlos" e "da Conceição" viram "jose.conceicao". */
@@ -323,7 +371,7 @@ function EditForm({
   return (
     <DialogForm
       error={update.error}
-      fields={[...(isEmployee ? ["name"] : []), "username"]}
+      fields={[...(isEmployee ? ["name", "fixedDayOff"] : []), "username"]}
       isPending={update.isPending}
       submitLabel="Salvar"
       pendingLabel="Salvando…"
@@ -332,6 +380,7 @@ function EditForm({
           {
             username: String(data.get("username")),
             name: isEmployee ? String(data.get("name")) : undefined,
+            fixedDayOff: isEmployee ? fixedDayOffOf(data) : undefined,
           },
           { onSuccess: onSaved },
         )
@@ -344,6 +393,12 @@ function EditForm({
           autoComplete="off"
           defaultValue={account.name ?? ""}
           error={fields.name}
+        />
+      )}
+      {isEmployee && (
+        <FixedDayOffField
+          defaultValue={account.fixedDayOff}
+          error={fields.fixedDayOff}
         />
       )}
       <Field

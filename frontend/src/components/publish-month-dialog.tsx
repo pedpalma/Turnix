@@ -8,7 +8,13 @@ import { Warnings } from "@/components/ui/warnings";
 import { formatMonth } from "@/lib/dates";
 import { useMonth, usePublishMonth } from "@/lib/months";
 import { nameFinder } from "@/lib/schedule";
-import { describeEmpty, describeOnCallAway, emptyDates } from "@/lib/warnings";
+import {
+  describeEmpty,
+  describeMissingWeekdaysOff,
+  describeOnCallAway,
+  emptyDates,
+  missingWeekdaysOff,
+} from "@/lib/warnings";
 
 type PublishMonthDialogProps = {
   month: string;
@@ -66,6 +72,10 @@ function PublishForm({ month, onPublished }: PublishFormProps) {
             ? [
                 ...describeEmpty(emptyDates(data.days)),
                 ...describeOnCallAway(data.days, nameFinder(data, null)),
+                ...describeMissingWeekdaysOff(
+                  missingWeekdaysOff(data.days, data.people),
+                  nameFinder(data, null),
+                ),
               ]
             : []
         }
