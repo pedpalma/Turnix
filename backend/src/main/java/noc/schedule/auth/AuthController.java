@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Size;
 import noc.schedule.account.PasswordPolicy;
 import noc.schedule.account.Role;
 import noc.schedule.account.Usernames;
+import noc.schedule.audit.AuditLog;
+import noc.schedule.audit.AuditType;
 import noc.schedule.auth.SessionService.OpenedSession;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -31,10 +33,14 @@ class AuthController {
 
 	private final SessionCookie sessionCookie;
 
-	AuthController(AuthService authService, SessionService sessionService, SessionCookie sessionCookie) {
+	private final AuditLog audit;
+
+	AuthController(AuthService authService, SessionService sessionService, SessionCookie sessionCookie,
+			AuditLog audit) {
 		this.authService = authService;
 		this.sessionService = sessionService;
 		this.sessionCookie = sessionCookie;
+		this.audit = audit;
 	}
 
 	@Operation(summary = "Entra e informa se é preciso trocar a senha")
@@ -50,6 +56,7 @@ class AuthController {
 	@PostMapping("/logout")
 	ResponseEntity<Void> logout(@AuthenticationPrincipal CurrentAccount current) {
 		sessionService.close(current.sessionId());
+		audit.record(AuditType.LOGOUT, current, null);
 		return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, sessionCookie.expired()).build();
 	}
 

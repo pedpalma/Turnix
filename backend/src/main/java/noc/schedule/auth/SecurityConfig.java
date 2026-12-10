@@ -1,6 +1,9 @@
 package noc.schedule.auth;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import noc.schedule.audit.AuditLog;
+import noc.schedule.audit.AuditType;
 import noc.schedule.config.AppProperties;
 import noc.schedule.web.ApiException;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -24,7 +27,7 @@ class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, AppProperties properties, SessionService sessionService,
-			SessionCookie sessionCookie,
+			SessionCookie sessionCookie, AuditLog audit,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
 		return http
 			// O OriginFilter faz este papel.
@@ -50,6 +53,8 @@ class SecurityConfig {
 				.hasRole("EMPLOYEE")
 				.requestMatchers("/api/v1/auth/**")
 				.authenticated()
+				.requestMatchers("/api/v1/audit")
+				.hasAnyRole("ADMIN", "HR")
 				// O RH vê o que o admin vê, sem mudar nada. O backup fica só com o admin.
 				.requestMatchers(HttpMethod.GET, "/api/v1/accounts/**", "/api/v1/holidays/**", "/api/v1/on-call/**",
 						"/api/v1/schedule-rules")
@@ -77,16 +82,19 @@ class SecurityConfig {
 				.authenticationEntryPoint((request, response, ex) -> exceptionResolver.resolveException(request,
 						response, null, new UnauthenticatedException()))
 				.accessDeniedHandler((request, response, ex) -> exceptionResolver.resolveException(request, response,
-						null, accessDenied())))
+						null, accessDenied(request, audit))))
 			.build();
 	}
 
-	private static ApiException accessDenied() {
+	private static ApiException accessDenied(HttpServletRequest request, AuditLog audit) {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-		if (authentication != null && authentication.getPrincipal() instanceof CurrentAccount account
-				&& account.mustChangePassword()) {
-			return new ApiException(HttpStatus.FORBIDDEN, "PASSWORD_CHANGE_REQUIRED",
-					"Crie a sua senha para continuar.");
+		if (authentication != null && authentication.getPrincipal() instanceof CurrentAccount account) {
+			// A senha provisória é um passo do primeiro acesso, não um acesso negado.
+			if (account.mustChangePassword()) {
+				return new ApiException(HttpStatus.FORBIDDEN, "PASSWORD_CHANGE_REQUIRED",
+						"Crie a sua senha para continuar.");
+			}
+			audit.record(AuditType.ACCESS_DENIED, account, request.getMethod() + " " + request.getRequestURI());
 		}
 		return new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Você não tem permissão para isso.");
 	}

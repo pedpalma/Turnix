@@ -95,13 +95,14 @@ class BackupTests extends AuthTestSupport {
 		byte[] backup = download();
 		Map<String, List<String>> before = snapshot(backup);
 		assertThat(before.keySet()).containsExactlyInAnyOrderElementsOf(tablesExcept("session",
-				"notification", "flyway_schema_history"));
+				"notification", "audit_event", "flyway_schema_history"));
 
 		// Tudo isto se perde na restauração.
 		clock.set(Instant.parse("2026-12-18T15:00:00Z"));
 		Cookie employee = sessionOf("ana.lima");
 		changePassword(employee, PASSWORD, "another-password").andExpect(status().isNoContent());
 		createEmployee("caio.reis", "Caio");
+		sessionOf("caio.reis");
 		perform(delete("/api/v1/holidays/2026-12-24"), "").andExpect(status().isNoContent());
 		perform(post("/api/v1/months"), "{\"month\": \"2027-01\"}").andExpect(status().isCreated());
 		jdbc.update("insert into notification (account_id, type, text, link, created_at) select id, "
@@ -125,6 +126,15 @@ class BackupTests extends AuthTestSupport {
 					.toList());
 		assertThat(after).isEqualTo(before);
 		assertThat(jdbc.queryForObject("select count(*) from notification", Integer.class)).isZero();
+		// A auditoria fica, e cada registro aponta para a conta com o mesmo usuário no backup, se houver.
+		assertThat(jdbc.queryForList("select type || ' ' || username || ' ' || coalesce(account_id::text, '-') "
+				+ "from audit_event where type in ('LOGIN_SUCCEEDED', 'BACKUP_RESTORED') "
+				+ "and username in ('ana.lima', 'caio.reis', 'admin') order by id", String.class))
+			.containsSubsequence("LOGIN_SUCCEEDED caio.reis -", "BACKUP_RESTORED admin 1")
+			.contains("LOGIN_SUCCEEDED ana.lima 2");
+		assertThat(jdbc.queryForList("select type from audit_event where username = 'admin' order by id",
+				String.class))
+			.contains("BACKUP_DOWNLOADED", "BACKUP_VERIFIED");
 
 		// Todas as sessões terminaram, e as senhas são as do backup.
 		me(admin).andExpect(status().isUnauthorized());
@@ -224,6 +234,9 @@ class BackupTests extends AuthTestSupport {
 			.andExpect(jsonPath("$.errors.password").value("Informe a sua senha."));
 		assertThat(jdbc.queryForObject("select count(*) from employee", Integer.class)).isEqualTo(3);
 		me(admin).andExpect(status().isOk());
+		assertThat(jdbc.queryForList("select detail from audit_event where type = 'BACKUP_RESTORE_FAILED' order by id",
+				String.class))
+			.containsExactly("PASSWORD", "PASSWORD");
 	}
 
 	@Test
@@ -235,6 +248,25 @@ class BackupTests extends AuthTestSupport {
 		}
 		restore(backup, PASSWORD).andExpect(status().isTooManyRequests())
 			.andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"));
+		assertThat(jdbc.queryForList("select type from audit_event where type like 'PASSWORD%'", String.class))
+			.containsExactly("PASSWORD_BLOCKED");
+	}
+
+	@Test
+	void theAuditFollowsTheAccountsThroughARestore() throws Exception {
+		byte[] backup = download();
+		// Ana muda de usuário, e outra conta passa a usar o antigo: a auditoria segue a conta, não o usuário.
+		jdbc.update("update account set username = 'ana.souza' where username = 'ana.lima'");
+		Long newAna = createEmployee("ana.lima", "Ana Lima").getId();
+		login("ana.souza", PASSWORD).andExpect(status().isOk());
+		login("ana.lima", PASSWORD).andExpect(status().isOk());
+
+		restore(backup, PASSWORD).andExpect(status().isNoContent());
+
+		assertThat(jdbc.queryForList("select username || ' ' || coalesce(account_id::text, '-') from audit_event "
+				+ "where type = 'LOGIN_SUCCEEDED' and username like 'ana%' order by id", String.class))
+			.containsExactly("ana.souza " + ana.getId(), "ana.lima -");
+		assertThat(newAna).isNotEqualTo(ana.getId());
 	}
 
 	@Test

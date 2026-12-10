@@ -25,15 +25,20 @@ export function Accounts() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1>Gerência</h1>
-        {canEdit && (
-          <Button ref={addButtonRef} onClick={() => show({ kind: "create" })}>
-            Adicionar conta
-          </Button>
-        )}
-      </div>
-      <AccountList onSelect={show} />
+      <AccountList
+        onSelect={show}
+        action={
+          canEdit && (
+            <Button
+              ref={addButtonRef}
+              variant="link"
+              onClick={() => show({ kind: "create" })}
+            >
+              Adicionar conta
+            </Button>
+          )
+        }
+      />
       <AccountDialog
         open={open}
         step={step}

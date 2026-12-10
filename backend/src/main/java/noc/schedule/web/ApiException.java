@@ -10,6 +10,8 @@ public class ApiException extends RuntimeException {
 	/** Arquivo enviado acima do limite, recusado pelo Spring ou por quem o recebe. */
 	public static final String FILE_TOO_LARGE = "FILE_TOO_LARGE";
 
+	public static final String VALIDATION_FAILED = ProblemDetails.VALIDATION_FAILED;
+
 	private final HttpStatus status;
 
 	private final String code;
@@ -35,6 +37,11 @@ public class ApiException extends RuntimeException {
 	public static ApiException invalidFields(Map<String, String> errors) {
 		return new ApiException(HttpStatus.BAD_REQUEST, ProblemDetails.VALIDATION_FAILED,
 				ProblemDetails.INVALID_FIELDS_MESSAGE, errors);
+	}
+
+	/** O código que o site recebe, como FORBIDDEN ou VALIDATION_FAILED. */
+	public String getCode() {
+		return code;
 	}
 
 	ProblemDetail toProblemDetail() {
