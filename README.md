@@ -51,6 +51,8 @@ Para rodar outra cópia do sistema ao mesmo tempo, defina no `.env` dela outro `
 - **Sessão:** fica em um cookie que só o navegador lê e termina depois de 30 dias sem uso.
 - **Origem:** a API só aceita escritas vindas do endereço em `APP_ORIGIN`. Na publicação, defina o endereço real do site.
 - **HTTPS:** o cookie exige HTTPS, menos com `make dev`.
+- **Auditoria:** guarda as entradas certas e erradas (com o usuário digitado, se tiver o formato de um usuário, para não guardar uma senha digitada no campo errado), os bloqueios por tentativas, as saídas, as trocas da própria senha, os backups baixados, conferidos e restaurados (e as restaurações recusadas), os links do calendário criados ou trocados, as planilhas exportadas e os acessos negados, com data, conta, IP e navegador. Admin e RH a consultam na tela Gerência, em Auditoria, com filtro por pessoa, tipo e período. Cada registro é apagado depois de um ano. A auditoria fica fora do backup e não é apagada na restauração; os registros de contas que não existem no backup ficam sem conta, só com o usuário.
+- **IP:** a API usa o IP que o proxy reverso informa no `X-Forwarded-For`, aceito só de endereços da rede interna. Na publicação, o proxy reverso precisa substituir esse cabeçalho pelo IP de quem fez o pedido, como o Caddy faz por padrão.
 - **Documentação da API:** com `make dev`, em `http://localhost:8080/swagger-ui.html`. Serve para consulta: as escritas feitas por ela são recusadas, porque vêm de outra origem.
 
 ## Escala
@@ -75,10 +77,10 @@ Para rodar outra cópia do sistema ao mesmo tempo, defina no `.env` dela outro `
 
 Na tela Gerência, um admin baixa um backup e restaura um que já tenha baixado.
 
-- **Conteúdo:** um arquivo `.sql` com funcionários, contas com o hash das senhas, meses, escala, plantão, feriados, trocas e histórico. As sessões, os avisos do sininho e os links do calendário ficam de fora. O arquivo contém dados da equipe e deve ser guardado em lugar seguro.
+- **Conteúdo:** um arquivo `.sql` com funcionários, contas com o hash das senhas, meses, escala, plantão, feriados, trocas e histórico. As sessões, os avisos do sininho, os links do calendário e a auditoria ficam de fora. O arquivo contém dados da equipe e deve ser guardado em lugar seguro.
 - **Assinatura:** a primeira linha assina todo o resto com HMAC-SHA256, usando a chave em `BACKUP_KEY`. Gere a chave com `openssl rand -base64 32` e guarde uma cópia fora do servidor: sem ela, nenhum backup pode ser restaurado em outra máquina. Trocar a chave invalida os backups anteriores.
 - **Conferência:** antes de liberar a restauração, a API confere o tamanho (até 8 MB), a assinatura e a versão do banco, sem executar nada. Um arquivo alterado, assinado com outra chave ou de outra versão é recusado. Depois de cada atualização do sistema, baixe um backup novo.
-- **Restauração:** pede a senha de quem restaura e troca todos os dados pelos do backup em uma única transação: qualquer erro desfaz tudo. Os dados entram direto nas tabelas, sem executar comandos do arquivo. Todas as sessões terminam, os avisos do sininho e os links do calendário são apagados, e as senhas voltam a ser as do backup. O histórico ganha um registro da restauração.
+- **Restauração:** pede a senha de quem restaura e troca todos os dados pelos do backup em uma única transação: qualquer erro desfaz tudo. Os dados entram direto nas tabelas, sem executar comandos do arquivo. Todas as sessões terminam, os avisos do sininho e os links do calendário são apagados, e as senhas voltam a ser as do backup. O histórico ganha um registro da restauração, e a auditoria continua como estava.
 - **Cópia anterior:** antes de restaurar, a API guarda o estado atual, assinado, no volume `backup-copies` (`/app/backups` no container). Para desfazer uma restauração, copie o arquivo com `docker compose cp escala-api:/app/backups/<arquivo> .` e restaure-o pela tela.
 - **Limite:** depende de alguém baixar o arquivo. Não substitui um backup automático, com cópia fora do servidor.
 
@@ -95,7 +97,7 @@ npm run dev
 
 Abra `http://localhost:3000`. Em outro endereço ou porta, a API recusa o login, por causa da origem.
 
-- **API:** o navegador chama sempre `/api`, no mesmo endereço do site. Na publicação, o proxy reverso leva esse caminho até a API. Sem ele, o próprio site repassa os pedidos para o endereço em `API_URL`, já definido no `make dev` e no `npm run dev`. Use `API_URL` só no desenvolvimento: o limite de tentativas de login depende do IP informado por um proxy reverso confiável.
+- **API:** o navegador chama sempre `/api`, no mesmo endereço do site. Na publicação, o proxy reverso leva esse caminho até a API. Sem ele, o próprio site repassa os pedidos para o endereço em `API_URL`, já definido no `make dev` e no `npm run dev`. Use `API_URL` só no desenvolvimento: o limite de tentativas de login e o IP da auditoria dependem do IP informado por um proxy reverso confiável.
 - **Identidade:** o nome, o logo e as cores ficam em `src/brand`. Os ícones do site são `icon.svg` e `apple-icon.png`, em `src/app`.
 - **Componentes:** com `npm run dev`, a página `/catalog` mostra todos, nos dois temas. Ela não existe na imagem do Docker.
 - **Testes:** usam o Chromium e o WebKit, o motor do Safari. Na primeira vez, instale os dois com `npx playwright install --with-deps chromium webkit`.
