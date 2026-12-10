@@ -44,6 +44,8 @@ test("o admin escolhe o dia de cada pessoa e liga a folga fixa", async ({
   page,
   api,
 }) => {
+  // Sem animações, o axe não vê a janela no meio da entrada, ainda transparente.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/admin");
   await expect(panel(page)).toContainText("Desligada");
   await expect(panel(page)).toContainText("AnaSem folga fixa");
