@@ -88,6 +88,17 @@ export type ChangeEntry = {
   }[];
 };
 
+export type AuditEntry = {
+  id: number;
+  createdAt: string;
+  type: string;
+  account: { id: number; name: string } | null;
+  username: string | null;
+  detail: string | null;
+  ip: string | null;
+  userAgent: string | null;
+};
+
 export type Notification = {
   id: number;
   type: string;
@@ -172,6 +183,10 @@ export class FakeApi {
   versions: Record<string, number> = {};
   /** Histórico que a conta atual pode ver, do mais recente para o mais antigo. */
   changes: ChangeEntry[] = [];
+  /** Do mais recente para o mais antigo. */
+  audit: AuditEntry[] = [];
+  /** Os filtros de cada consulta à auditoria, como vieram no endereço. */
+  auditQueries: string[] = [];
   /** Trocas que a conta atual vê, já com as ações dela. */
   swaps: Swap[] = [];
   /** Dias que a conta pode oferecer e, por dia, os colegas e os dias deles. */
@@ -259,6 +274,8 @@ export class FakeApi {
       await this.handleNotifications(route, body ?? {});
     } else if (path === "/calendar/link" && !this.account.mustChangePassword) {
       await this.handleCalendar(route);
+    } else if (path === "/audit" && !this.account.mustChangePassword) {
+      await this.showAudit(route, this.account);
     } else if (path === "/change-log" && !this.account.mustChangePassword) {
       await this.showChanges(route);
     } else if (
@@ -605,6 +622,36 @@ export class FakeApi {
         entries: found.slice(end - pageSize, end),
         hasMore: found.length > end,
         authors: [...authors.values()],
+      },
+    });
+  }
+
+  private async showAudit(route: Route, current: Account) {
+    if (current.role === "EMPLOYEE") {
+      await problem(route, 403, "FORBIDDEN", "Você não tem permissão.");
+      return;
+    }
+    const pageSize = 50;
+    const query = new URL(route.request().url()).searchParams;
+    const page = Number(query.get("page"));
+    query.delete("page");
+    this.auditQueries.push(query.toString());
+    const account = query.get("account");
+    const type = query.get("type");
+    const from = query.get("from");
+    const to = query.get("to");
+    const found = this.audit.filter(
+      (entry) =>
+        (!account || entry.account?.id === Number(account)) &&
+        (!type || entry.type === type) &&
+        (!from || entry.createdAt.slice(0, 10) >= from) &&
+        (!to || entry.createdAt.slice(0, 10) <= to),
+    );
+    const end = page * pageSize;
+    await route.fulfill({
+      json: {
+        entries: found.slice(end - pageSize, end),
+        hasMore: found.length > end,
       },
     });
   }

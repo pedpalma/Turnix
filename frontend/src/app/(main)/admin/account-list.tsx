@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import type { ReactNode } from "react";
 
 import { Loading, LoadError } from "@/components/loading";
 import { useAccount } from "@/components/session-gate";
@@ -19,7 +20,11 @@ import type { Step } from "./account-dialog";
 
 type AccountListProps = { onSelect: (step: Step) => void };
 
-export function AccountList({ onSelect }: AccountListProps) {
+/** @param action botão no topo da lista, como o de adicionar */
+export function AccountList({
+  onSelect,
+  action,
+}: AccountListProps & { action?: ReactNode }) {
   const {
     data: accounts,
     errorUpdateCount,
@@ -49,9 +54,12 @@ export function AccountList({ onSelect }: AccountListProps) {
 
   return (
     <Panel>
-      <div className="flex items-center justify-between gap-3">
-        <h2>Contas</h2>
-        <p className="text-muted-foreground">{onSchedule} na escala</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2>Contas</h2>
+          <p className="text-muted-foreground">{onSchedule} na escala</p>
+        </div>
+        {action}
       </div>
       <ul className="mt-2 divide-y">
         {accounts.map((account) => (
