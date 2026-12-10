@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import noc.schedule.account.Role;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.changelog.Change;
@@ -494,7 +495,9 @@ class SwapService {
 		static List<SwapAction> actions(SwapRow row, CurrentAccount current, LocalDate today) {
 			SwapStatus status = row.statusOn(today);
 			if (current.employeeId() == null) {
-				return status == SwapStatus.PENDING_ADMIN ? List.of(SwapAction.APPROVE, SwapAction.REJECT) : List.of();
+				// O RH acompanha as trocas, sem decidir.
+				return status == SwapStatus.PENDING_ADMIN && current.role() == Role.ADMIN
+						? List.of(SwapAction.APPROVE, SwapAction.REJECT) : List.of();
 			}
 			List<SwapAction> actions = new ArrayList<>();
 			if (status == SwapStatus.PENDING_COLLEAGUE && current.employeeId().equals(row.colleagueId())) {

@@ -6,6 +6,7 @@ import { useAccount } from "@/components/session-gate";
 import { formatDay, formatWeekday } from "@/lib/dates";
 import { useDashboard, type Dashboard } from "@/lib/dashboard";
 import { isSpecial, joinNames, nameFinder } from "@/lib/schedule";
+import { seesEverything } from "@/lib/session";
 
 import { Attention } from "./attention";
 import { Highlight } from "./highlight";
@@ -30,7 +31,7 @@ export function Home() {
               <NextDays dashboard={data} />
             </div>
             <div className="grid gap-5">
-              {role === "ADMIN" && <Attention dashboard={data} />}
+              {seesEverything(role) && <Attention dashboard={data} />}
               <SwapsSummary />
               <UpcomingHolidays dashboard={data} />
             </div>
@@ -59,7 +60,7 @@ function Summary({ dashboard }: { dashboard: Dashboard }) {
   const sentences = [`${date[0].toUpperCase()}${date.slice(1)}.`];
   if (!day) {
     sentences.push(
-      role === "ADMIN"
+      seesEverything(role)
         ? "A escala de hoje ainda não foi criada."
         : "A escala de hoje ainda não foi publicada.",
     );

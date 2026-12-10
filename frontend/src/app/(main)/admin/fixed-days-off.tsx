@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Loading, LoadError } from "@/components/loading";
+import { useAccount } from "@/components/session-gate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -19,6 +20,7 @@ import { capitalize } from "@/lib/texts";
 /** Liga e desliga a folga fixa e mostra o dia de cada pessoa. */
 export function FixedDaysOff() {
   const { data, errorUpdateCount, isFetching, refetch } = useScheduleRules();
+  const canEdit = useAccount().role === "ADMIN";
 
   return (
     <Panel aria-labelledby="fixed-days-off-title">
@@ -32,13 +34,13 @@ export function FixedDaysOff() {
       </div>
       <p className="text-muted-foreground">
         Cada pessoa pode ter um dia de folga fixo, de segunda a sexta, escolhido
-        em Editar, nas contas. Com a folga fixa ligada, os meses novos já saem
-        com esse dia de folga. Feriado não substitui a folga fixa.
+        pelo admin na conta dela. Com a folga fixa ligada, os meses novos já
+        saem com esse dia de folga. Feriado não substitui a folga fixa.
       </p>
       {data ? (
         <>
           <People />
-          <ChangeRule enabled={data.fixedDaysOff} />
+          {canEdit && <ChangeRule enabled={data.fixedDaysOff} />}
         </>
       ) : errorUpdateCount > 0 ? (
         <LoadError

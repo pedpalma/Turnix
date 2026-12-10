@@ -109,8 +109,8 @@ const stepStyles: Record<StepState, { item: string; dot: string }> = {
 
 /** As etapas em linha. Cada uma diz por escrito em que pé está, não só pela cor. */
 function Steps({ swap }: { swap: Swap }) {
-  const { employeeId } = useAccount();
-  const steps = swapSteps(swap, employeeId);
+  const { employeeId, role } = useAccount();
+  const steps = swapSteps(swap, employeeId, role);
   return (
     <ol className="mt-5 flex gap-2 text-sm">
       {steps.map(({ label, state }, index) => {

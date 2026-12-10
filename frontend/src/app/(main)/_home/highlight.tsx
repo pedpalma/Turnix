@@ -9,13 +9,15 @@ import { formatDay, formatMonthName, formatShortWeekday } from "@/lib/dates";
 import { dayHref, type Dashboard } from "@/lib/dashboard";
 import type { Day } from "@/lib/months";
 import { joinNames, nameFinder, statusLabels } from "@/lib/schedule";
+import { seesEverything } from "@/lib/session";
 
 import { capitalize, relativeDay, shortDate } from "@/lib/texts";
 
 /** Painel azul com o próximo fim de semana ou feriado. */
 export function Highlight({ dashboard }: { dashboard: Dashboard }) {
   const { employeeId: ownEmployeeId, role } = useAccount();
-  const isAdmin = role === "ADMIN";
+  // O RH vê como o admin: a equipe toda.
+  const isAdmin = seesEverything(role);
   const nameOf = nameFinder(dashboard, ownEmployeeId);
   const { today, nextSpecialDays, nextOff, ownOnCallFrom, onCall } = dashboard;
   const [day, sunday] = nextSpecialDays;

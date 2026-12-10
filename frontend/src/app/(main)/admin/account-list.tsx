@@ -13,7 +13,7 @@ import {
   useReactivateAccount,
   type ManagedAccount,
 } from "@/lib/accounts";
-import { displayName } from "@/lib/session";
+import { displayName, roleLabels } from "@/lib/session";
 
 import type { Step } from "./account-dialog";
 
@@ -92,7 +92,10 @@ function AccountRow({
   onSelect,
 }: AccountRowProps) {
   const { id, username, role, active, mustChangePassword } = account;
-  const isOwn = useAccount().id === id;
+  const viewer = useAccount();
+  const isOwn = viewer.id === id;
+  // O RH só consulta.
+  const canEdit = viewer.role === "ADMIN";
   const name = displayName(account);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
@@ -117,14 +120,14 @@ function AccountRow({
         )}
       </div>
       <div className="flex flex-wrap gap-2 max-md:ml-15 max-md:empty:hidden">
-        {role === "ADMIN" && <Badge tone="info">Administrador</Badge>}
+        {role !== "EMPLOYEE" && <Badge tone="info">{roleLabels[role]}</Badge>}
         {!active && <Badge>Desativada</Badge>}
         {active && mustChangePassword && (
           <Badge tone="warning">Falta o primeiro acesso</Badge>
         )}
       </div>
-      <div className="ml-auto flex gap-4.5">
-        {active && !isOwn && (
+      <div className="ml-auto flex gap-4.5 empty:hidden">
+        {canEdit && active && !isOwn && (
           <Button
             variant="link"
             onClick={() => onSelect({ kind: "reset", account })}
@@ -133,18 +136,20 @@ function AccountRow({
           </Button>
         )}
         {/* O mesmo botão nos dois casos, para o foco não se perder quando a situação muda. */}
-        <Button
-          key="main"
-          variant="link"
-          onClick={
-            active ? () => onSelect({ kind: "edit", account }) : onReactivate
-          }
-        >
-          {active ? "Editar" : isReactivating ? "Reativando…" : "Reativar"}
-          <span className="sr-only"> {name}</span>
-        </Button>
+        {canEdit && (
+          <Button
+            key="main"
+            variant="link"
+            onClick={
+              active ? () => onSelect({ kind: "edit", account }) : onReactivate
+            }
+          >
+            {active ? "Editar" : isReactivating ? "Reativando…" : "Reativar"}
+            <span className="sr-only"> {name}</span>
+          </Button>
+        )}
       </div>
-      {!active && (
+      {canEdit && !active && (
         <div className="-mt-2 basis-full">
           <FormError error={reactivateError} />
         </div>

@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
-import noc.schedule.account.Role;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.web.ApiException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,7 +22,7 @@ class ChangeLogReader {
 
 	private static final int PAGE_SIZE = 20;
 
-	private static final String VISIBLE = "(:admin or c.visibility = 'TEAM')";
+	private static final String VISIBLE = "(:everything or c.visibility = 'TEAM')";
 
 	private final JdbcClient jdbc;
 
@@ -40,7 +39,7 @@ class ChangeLogReader {
 		if (page < 1) {
 			throw ApiException.invalidField("page", "As páginas começam em 1.");
 		}
-		boolean admin = current.role() == Role.ADMIN;
+		boolean everything = current.role().seesEverything();
 		List<EntryRow> rows = jdbc
 			.sql("select c.id, c.account_id, coalesce(e.name, a.username) as account_name, c.action, "
 					+ "coalesce(te.name, ta.username) as target_name, c.created_at from change_log c "
@@ -49,7 +48,7 @@ class ChangeLogReader {
 					+ "left join employee te on te.id = ta.employee_id where " + VISIBLE
 					+ " and (cast(:account as bigint) is null or c.account_id = :account) "
 					+ "order by c.id desc limit :limit offset :offset")
-			.param("admin", admin)
+			.param("everything", everything)
 			.param("account", accountId)
 			.param("limit", PAGE_SIZE + 1)
 			.param("offset", (page - 1L) * PAGE_SIZE)
@@ -65,16 +64,16 @@ class ChangeLogReader {
 							row.accountId() == null ? null : new Author(row.accountId(), row.accountName()),
 							row.action(), row.targetName(), items.getOrDefault(row.id(), List.of())))
 					.toList(),
-				rows.size() > PAGE_SIZE, authors(admin));
+				rows.size() > PAGE_SIZE, authors(everything));
 	}
 
-	private List<Author> authors(boolean admin) {
+	private List<Author> authors(boolean everything) {
 		return jdbc
 			.sql("select a.id, coalesce(e.name, a.username) as name from account a "
 					+ "left join employee e on e.id = a.employee_id where exists "
 					+ "(select 1 from change_log c where c.account_id = a.id and " + VISIBLE + ") "
 					+ "order by lower(coalesce(e.name, a.username)), a.id")
-			.param("admin", admin)
+			.param("everything", everything)
 			.query(Author.class)
 			.list();
 	}

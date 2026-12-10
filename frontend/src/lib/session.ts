@@ -8,15 +8,29 @@ import {
 
 import { api, ApiError } from "@/lib/api";
 
+/** O admin muda a escala e as contas; o RH (HR) vê o mesmo que ele, sem mudar nada. */
+export type Role = "ADMIN" | "EMPLOYEE" | "HR";
+
 export type Account = {
   id: number;
-  /** Pessoa da escala; nulo para admin. */
+  /** Pessoa da escala; nulo para admin e RH. */
   employeeId: number | null;
   username: string;
-  /** Nome na escala; nulo para admin, que não aparece nela. */
+  /** Nome na escala; nulo para admin e RH, que não aparecem nela. */
   name: string | null;
-  role: "ADMIN" | "EMPLOYEE";
+  role: Role;
   mustChangePassword: boolean;
+};
+
+/** Admin e RH veem a escala toda, com os rascunhos, as contas e o histórico completo. */
+export function seesEverything(role: Role) {
+  return role !== "EMPLOYEE";
+}
+
+export const roleLabels: Record<Role, string> = {
+  ADMIN: "Administrador",
+  EMPLOYEE: "Funcionário",
+  HR: "RH",
 };
 
 export function displayName({

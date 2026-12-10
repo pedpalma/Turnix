@@ -47,6 +47,7 @@ Para rodar outra cópia do sistema ao mesmo tempo, defina no `.env` dela outro `
 
 - **Primeira conta:** com o banco no ar, crie um admin com `make admin-create`. A senha provisória aparece uma única vez e precisa ser trocada no primeiro acesso.
 - **Demais contas:** um admin cria na tela Gerência, com a mesma regra da senha provisória. Contas não são apagadas, só desativadas. Sempre resta um admin ativo.
+- **Tipos de conta:** funcionário, que aparece na escala e pede trocas; admin, que muda a escala, as contas e o backup; e RH, que vê tudo o que o admin vê (rascunhos, contas, contagem, planilha, histórico completo e todas as trocas), sem mudar nada. Admin e RH não aparecem na escala. O RH abre a tela Gerência só para consulta, sem o backup, e o sininho dele avisa só dos meses publicados.
 - **Sessão:** fica em um cookie que só o navegador lê e termina depois de 30 dias sem uso.
 - **Origem:** a API só aceita escritas vindas do endereço em `APP_ORIGIN`. Na publicação, defina o endereço real do site.
 - **HTTPS:** o cookie exige HTTPS, menos com `make dev`.

@@ -15,7 +15,7 @@ import {
 
 /** A situação da troca, em destaque quando ela espera quem consulta. */
 export function SwapBadge({ swap }: { swap: Swap }) {
-  const { employeeId } = useAccount();
+  const { employeeId, role } = useAccount();
   const tone =
     swap.status === "APPROVED"
       ? "success"
@@ -27,7 +27,7 @@ export function SwapBadge({ swap }: { swap: Swap }) {
           : "neutral";
   return (
     <Badge tone={tone} className="whitespace-normal">
-      {swapStatusText(swap, employeeId)}
+      {swapStatusText(swap, employeeId, role)}
     </Badge>
   );
 }

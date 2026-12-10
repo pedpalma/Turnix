@@ -72,8 +72,9 @@ class MonthService {
 	@Transactional(readOnly = true)
 	public MonthsResponse list(CurrentAccount current) {
 		List<ScheduleMonth> all = months.findAllByOrderByFirstDay();
-		if (current.role() == Role.ADMIN) {
-			return new MonthsResponse(all.stream().map(MonthResponse::of).toList(), creatable(all));
+		if (current.role().seesEverything()) {
+			return new MonthsResponse(all.stream().map(MonthResponse::of).toList(),
+					current.role() == Role.ADMIN ? creatable(all) : List.of());
 		}
 		return new MonthsResponse(all.stream()
 			.filter(month -> month.getStatus() == MonthStatus.PUBLISHED)
@@ -92,7 +93,7 @@ class MonthService {
 	/** O mês, se a conta pode vê-lo. */
 	private ScheduleMonth visible(CurrentAccount current, YearMonth requested) {
 		ScheduleMonth month = find(months.findAllByOrderByFirstDay(), requested);
-		if (month.getStatus() == MonthStatus.DRAFT && current.role() != Role.ADMIN) {
+		if (month.getStatus() == MonthStatus.DRAFT && !current.role().seesEverything()) {
 			throw notFound();
 		}
 		return month;

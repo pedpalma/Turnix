@@ -50,6 +50,10 @@ class SecurityConfig {
 				.hasRole("EMPLOYEE")
 				.requestMatchers("/api/v1/auth/**")
 				.authenticated()
+				// O RH vê o que o admin vê, sem mudar nada. O backup fica só com o admin.
+				.requestMatchers(HttpMethod.GET, "/api/v1/accounts/**", "/api/v1/holidays/**", "/api/v1/on-call/**",
+						"/api/v1/schedule-rules")
+				.hasAnyRole("ADMIN", "HR")
 				.requestMatchers("/api/v1/accounts/**", "/api/v1/holidays/**", "/api/v1/on-call/**",
 						"/api/v1/days/**", "/api/v1/assignments/**", "/api/v1/backups/**", "/api/v1/schedule-rules")
 				.hasRole("ADMIN")
@@ -61,6 +65,10 @@ class SecurityConfig {
 				.hasRole("EMPLOYEE")
 				.requestMatchers(HttpMethod.POST, "/api/v1/swaps", "/api/v1/swaps/*/accept", "/api/v1/swaps/*/cancel")
 				.hasRole("EMPLOYEE")
+				.requestMatchers(HttpMethod.POST, "/api/v1/notifications/read")
+				.hasAnyRole("ADMIN", "EMPLOYEE", "HR")
+				.requestMatchers(HttpMethod.GET, "/api/**")
+				.hasAnyRole("ADMIN", "EMPLOYEE", "HR")
 				.requestMatchers("/api/**")
 				.hasAnyRole("ADMIN", "EMPLOYEE")
 				.anyRequest()

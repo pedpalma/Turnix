@@ -14,7 +14,9 @@ export function AccountHeading() {
         <p className="mt-1.5 break-words text-muted-foreground">
           {role === "ADMIN"
             ? `Conta de administrador, usuário ${username}`
-            : `Usuário ${username}`}
+            : role === "HR"
+              ? `Conta do RH, usuário ${username}`
+              : `Usuário ${username}`}
         </p>
       </div>
       <LogoutButton variant="secondary" className="bg-card" />

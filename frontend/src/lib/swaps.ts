@@ -8,6 +8,7 @@ import {
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { refreshMonths, type Person } from "@/lib/months";
+import type { Role } from "@/lib/session";
 import { capitalize, shortDate } from "@/lib/texts";
 
 export type SwapStatus =
@@ -169,14 +170,16 @@ export function swapDates({ requesterDate, colleagueDate }: Swap) {
 }
 
 /** Situação curta da troca, do ponto de vista de quem consulta. */
-export function swapStatusText(swap: Swap, ownEmployeeId: number | null) {
+export function swapStatusText(
+  swap: Swap,
+  ownEmployeeId: number | null,
+  role: Role,
+) {
   switch (swap.status) {
     case "PENDING_COLLEAGUE":
       return `Falta ${lower(swapNames(swap, ownEmployeeId).colleague)} aceitar`;
     case "PENDING_ADMIN":
-      return ownEmployeeId === null
-        ? "Falta você aprovar"
-        : "Falta o admin aprovar";
+      return role === "ADMIN" ? "Falta você aprovar" : "Falta o admin aprovar";
     case "APPROVED":
       return "Aprovada";
     case "REJECTED_BY_COLLEAGUE":
@@ -195,9 +198,10 @@ export type StepState = "done" | "current" | "failed" | "pending";
 export function swapSteps(
   swap: Swap,
   ownEmployeeId: number | null,
+  role: Role,
 ): { label: string; state: StepState }[] {
   const colleague = swapNames(swap, ownEmployeeId).colleague;
-  const admin = ownEmployeeId === null ? "Você" : "Admin";
+  const admin = role === "ADMIN" ? "Você" : "Admin";
   const { status, answeredAt } = swap;
   const answer: { label: string; state: StepState } =
     status === "PENDING_COLLEAGUE"

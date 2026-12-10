@@ -10,7 +10,7 @@ import { nameFinder } from "@/lib/schedule";
 
 import { capitalize } from "@/lib/texts";
 
-/** Avisos da escala publicada, a partir de hoje. Só para admin. */
+/** Avisos da escala publicada, a partir de hoje. Só para admin e RH. */
 export function Attention({ dashboard }: { dashboard: Dashboard }) {
   const { today, warnings } = dashboard;
   const nameOf = nameFinder(dashboard, null);

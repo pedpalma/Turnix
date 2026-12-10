@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, X, type LucideIcon } from "lucide-react";
 import { useRef, useState, type RefObject } from "react";
 
 import { Loading, LoadError } from "@/components/loading";
+import { useAccount } from "@/components/session-gate";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Panel } from "@/components/ui/panel";
@@ -55,6 +56,7 @@ function RotationEditor({
 }: RotationEditorProps) {
   const focusFallback = useFocusFallback(headingRef);
   const change = useChangeOnCallRotation();
+  const canEdit = useAccount().role === "ADMIN";
   const [chosen, setChosen] = useState<number | null>(null);
   const order = turns.map(({ employeeId }) => employeeId);
   // Quem estava escolhido pode ter acabado de entrar na ordem ou sair da equipe.
@@ -92,29 +94,35 @@ function RotationEditor({
                   Próximo: {formatDay(nextWeek)}
                 </p>
               </div>
-              <OrderButton
-                icon={ChevronUp}
-                label={`Subir ${name}`}
-                disabled={index === 0}
-                onClick={() => swap(index, index - 1)}
-              />
-              <OrderButton
-                icon={ChevronDown}
-                label={`Descer ${name}`}
-                disabled={index === turns.length - 1}
-                onClick={() => swap(index, index + 1)}
-              />
-              <OrderButton
-                icon={X}
-                label={`Tirar ${name} do plantão`}
-                disabled={turns.length === 1}
-                onClick={() => save(order.filter((id) => id !== employeeId))}
-              />
+              {canEdit && (
+                <>
+                  <OrderButton
+                    icon={ChevronUp}
+                    label={`Subir ${name}`}
+                    disabled={index === 0}
+                    onClick={() => swap(index, index - 1)}
+                  />
+                  <OrderButton
+                    icon={ChevronDown}
+                    label={`Descer ${name}`}
+                    disabled={index === turns.length - 1}
+                    onClick={() => swap(index, index + 1)}
+                  />
+                  <OrderButton
+                    icon={X}
+                    label={`Tirar ${name} do plantão`}
+                    disabled={turns.length === 1}
+                    onClick={() =>
+                      save(order.filter((id) => id !== employeeId))
+                    }
+                  />
+                </>
+              )}
             </li>
           ))}
         </ol>
       )}
-      {selected && (
+      {canEdit && selected && (
         <form
           className="mt-3.5 flex gap-2.5"
           onSubmit={(event) => {
