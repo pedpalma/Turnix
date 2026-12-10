@@ -34,6 +34,7 @@ export default defineConfig({
       env: {
         API_URL: `http://${host}:${apiPort}`,
         ENABLE_CATALOG: "true",
+        NEXT_PUBLIC_APP_VERSION: "v1.2.3",
         HOSTNAME: host,
         PORT: String(port),
       },

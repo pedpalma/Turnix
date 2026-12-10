@@ -1,5 +1,8 @@
 DEV = docker compose -f compose.yaml -f compose.dev.yaml
 
+# Versão mostrada no site: a tag do Git, seguida dos commits depois dela, se houver.
+export APP_VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
+
 .PHONY: up down logs dev dev-api dev-db test test-api test-web admin-create admin-password
 
 up:
