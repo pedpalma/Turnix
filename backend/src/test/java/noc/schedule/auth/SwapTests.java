@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasKey;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -134,6 +136,7 @@ class SwapTests extends AuthTestSupport {
 		setWork("2026-12-13", ana);
 		jdbc.update("update assignment set status = 'WORK' where employee_id = ? and date = '2027-01-02'", id(ana));
 
+		// A terça, 22, é dia útil, e ninguém folga naquela semana: não há com quem trocá-la.
 		for (String[] wrong : new String[][] { { "requesterDate", "2026-12-20", "2026-12-26" },
 				{ "requesterDate", "2026-12-13", "2026-12-20" }, { "requesterDate", "2027-01-02", "2026-12-20" },
 				{ "requesterDate", "2026-12-22", "2026-12-20" }, { "colleagueDate", "2026-12-19", "2026-12-26" },
@@ -149,6 +152,68 @@ class SwapTests extends AuthTestSupport {
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.errors", hasKey("date")));
 		assertThat(jdbc.queryForObject("select count(*) from swap_request", Integer.class)).isZero();
+	}
+
+	@Test
+	void twoPeopleSwapTheirWeekdaysOffInTheSameWeek() throws Exception {
+		// Ana folga na terça, 22, e Bia na quarta, 23. Na semana seguinte, Ana folga na terça, 29.
+		setOff(ana, "2026-12-22", "2026-12-29");
+		setOff(bia, "2026-12-23");
+		Cookie requester = sessionOf("ana.lima");
+		mockMvc.perform(get(SWAPS + "/options").cookie(requester))
+			.andExpect(jsonPath("$.dates").value(contains("2026-12-19", "2026-12-23")));
+		mockMvc.perform(get(SWAPS + "/options?date=2026-12-23").cookie(requester))
+			.andExpect(jsonPath("$.colleagues[*].name").value(contains("Bia")))
+			.andExpect(jsonPath("$.colleagues[0].dates").value(contains("2026-12-22")));
+		// Quem não tem com quem trocar no dia útil não o vê entre os seus.
+		mockMvc.perform(get(SWAPS + "/options").cookie(sessionOf("caio.luz")))
+			.andExpect(jsonPath("$.dates").value(contains("2026-12-26")));
+
+		Long id = request(requester, bia, "2026-12-23", "2026-12-22");
+		perform(sessionOf("bia.reis"), id, "accept").andExpect(status().isOk());
+		perform(admin, id, "approve").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+		assertThat(statuses("2026-12-22")).containsExactly("WORK", "OFF", "WORK");
+		assertThat(statuses("2026-12-23")).containsExactly("OFF", "WORK", "WORK");
+		assertThat(statuses("2026-12-29")).containsExactly("OFF", "WORK", "WORK");
+	}
+
+	@Test
+	void weekdaysOnlyPairWithWeekdaysOfTheSameWeek() throws Exception {
+		setOff(ana, "2026-12-22", "2026-12-29");
+		setOff(bia, "2026-12-23", "2026-12-30");
+		Cookie requester = sessionOf("ana.lima");
+		// A quarta, 30, é de outra semana que a terça, 22; o sábado, 19, não se troca por um dia útil; e a quarta, 23,
+		// não se troca pelo domingo, 20, em que Bia trabalha e Ana folga.
+		for (String[] wrong : new String[][] { { "colleagueDate", "2026-12-30", "2026-12-22" },
+				{ "colleagueDate", "2026-12-19", "2026-12-22" }, { "colleagueDate", "2026-12-23", "2026-12-20" } }) {
+			mockMvc.perform(write(post(SWAPS), body(bia, wrong[1], wrong[2])).cookie(requester))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors", hasKey(wrong[0])));
+		}
+		mockMvc.perform(get(SWAPS + "/options?date=2026-12-19").cookie(requester))
+			.andExpect(jsonPath("$.colleagues[*].dates[*]").value(contains("2026-12-20", "2026-12-26")));
+		request(requester, bia, "2026-12-30", "2026-12-29");
+	}
+
+	@Test
+	void aSwapEndsWhenOneOfItsDaysStopsBeingAHoliday() throws Exception {
+		// Feriado na quarta, 30, em que Bia trabalha. Ana tem folga fixa às quartas, então fica de folga sem ele.
+		asAdmin(post("/api/v1/holidays"), "{\"date\": \"2026-12-30\", \"name\": \"Feriado municipal\"}");
+		setWork("2026-12-30", bia);
+		asAdmin(put("/api/v1/accounts/" + ana.getId()), """
+				{"username": "ana.lima", "name": "Ana", "fixedDayOff": "WEDNESDAY"}
+				""");
+		asAdmin(put("/api/v1/schedule-rules"), "{\"fixedDaysOff\": true}");
+		Long id = request(sessionOf("ana.lima"), bia, "2026-12-19", "2026-12-30");
+
+		// Sem o feriado, nenhuma situação de Ana ou Bia muda, mas a troca juntaria um sábado com um dia útil.
+		mockMvc.perform(delete("/api/v1/holidays/2026-12-30").header("Origin", ORIGIN).cookie(admin))
+			.andExpect(status().isNoContent());
+		assertThat(statuses("2026-12-30")).containsExactly("OFF", "WORK", "WORK");
+		assertThat(swapStatus(id)).isEqualTo("PENDING_COLLEAGUE");
+		perform(sessionOf("bia.reis"), id, "accept").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("SWAP_INVALIDATED"));
+		assertThat(swapStatus(id)).isEqualTo("INVALIDATED");
 	}
 
 	@Test
@@ -310,6 +375,14 @@ class SwapTests extends AuthTestSupport {
 		int version = jdbc.queryForObject("select version from schedule_day where date = ?::date", Integer.class,
 				date);
 		return "{\"date\": \"%s\", \"version\": %d, \"assignments\": [%s]}".formatted(date, version, assignments);
+	}
+
+	/** Folga em dias úteis, sem passar pela API, que não teria como mudar só a situação. */
+	private void setOff(Account person, String... dates) {
+		for (String date : dates) {
+			jdbc.update("update assignment set status = 'OFF' where employee_id = ? and date = ?::date", id(person),
+					date);
+		}
 	}
 
 	private void asAdmin(MockHttpServletRequestBuilder request, String body) throws Exception {

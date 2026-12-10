@@ -1,6 +1,7 @@
 package noc.schedule.swap;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -31,16 +32,17 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Trocas de dias entre duas pessoas. Quem pede escolhe um fim de semana ou feriado em que trabalha e um em que o colega
- * trabalha, e cada um precisa estar de folga no dia do outro. O colega aceita, e a gerência aprova.
+ * Trocas de dias entre duas pessoas. Quem pede escolhe um dia em que trabalha e um em que o colega trabalha, e cada um
+ * precisa estar de folga no dia do outro. Os dois dias são fins de semana ou feriados, ou são dias úteis da mesma
+ * semana, como na troca da folga fixa. O colega aceita, e a gerência aprova.
  */
 @Service
 class SwapService {
 
 	private static final int PAGE_SIZE = 20;
 
-	private static final String OFFER_MESSAGE = "Escolha um fim de semana ou feriado de um mês publicado, a partir de "
-			+ "amanhã, em que você trabalha e que não esteja em outra troca aberta.";
+	private static final String OFFER_MESSAGE = "Escolha um dia de um mês publicado, a partir de amanhã, em que você "
+			+ "trabalha, que tenha com quem trocar e que não esteja em outra troca aberta.";
 
 	static final String SELECT = "select s.id, s.status, s.requester_id, r.name as requester_name, "
 			+ "s.colleague_id, c.name as colleague_name, s.requester_date, s.colleague_date, s.created_at, "
@@ -123,8 +125,8 @@ class SwapService {
 	}
 
 	/**
-	 * Os fins de semana e feriados que a pessoa pode oferecer e, para um deles, os colegas de folga nele e os dias que
-	 * cada um pode dar em troca.
+	 * Os dias que a pessoa pode oferecer e, para um deles, os colegas de folga nele e os dias que cada um pode dar em
+	 * troca.
 	 *
 	 * @param date nulo para ver só os dias que a pessoa pode oferecer
 	 */
@@ -161,8 +163,8 @@ class SwapService {
 		}
 		if (request.colleagueDate() == null
 				|| !colleagues.get(request.colleagueId()).contains(request.colleagueDate())) {
-			throw ApiException.invalidField("colleagueDate", "Escolha um fim de semana ou feriado em que o colega "
-					+ "trabalha e você folga, que não esteja em outra troca aberta.");
+			throw ApiException.invalidField("colleagueDate", "Escolha um dia em que o colega trabalha e você folga, "
+					+ "do mesmo tipo do seu, e que não esteja em outra troca aberta.");
 		}
 		Long id = jdbc.sql("insert into swap_request (requester_id, colleague_id, requester_date, colleague_date, "
 				+ "status, created_at) values (:requester, :colleague, :requesterDate, :colleagueDate, "
@@ -273,9 +275,7 @@ class SwapService {
 					new PersonDay(row.getLong("employee_id"), row.getObject("date", LocalDate.class)),
 					AssignmentStatus.valueOf(row.getString("status"))))
 			.list();
-		boolean valid = List.of(swap.requesterDate(), swap.colleagueDate())
-			.stream()
-			.allMatch(date -> ScheduleDays.isWeekend(date) || holidayNames.containsKey(date))
+		boolean valid = Board.pairable(swap.requesterDate(), swap.colleagueDate(), holidayNames.keySet())
 				&& statuses.get(new PersonDay(swap.requesterId(), swap.requesterDate())) == AssignmentStatus.WORK
 				&& statuses.get(new PersonDay(swap.colleagueId(), swap.requesterDate())) == AssignmentStatus.OFF
 				&& statuses.get(new PersonDay(swap.colleagueId(), swap.colleagueDate())) == AssignmentStatus.WORK
@@ -308,8 +308,8 @@ class SwapService {
 	}
 
 	/**
-	 * A escala dos fins de semana e feriados que ainda podem entrar em uma troca: a partir de amanhã, até o fim do
-	 * último mês publicado. Os meses são publicados em ordem, então todos esses dias são de meses publicados.
+	 * A escala dos dias que ainda podem entrar em uma troca: a partir de amanhã, até o fim do último mês publicado. Os
+	 * meses são publicados em ordem, então todos esses dias são de meses publicados.
 	 */
 	private Board board(LocalDate today) {
 		LocalDate first = today.plusDays(1);
@@ -320,29 +320,26 @@ class SwapService {
 			.map(month -> month.plusMonths(1).minusDays(1))
 			.orElse(today);
 		if (last.isBefore(first)) {
-			return new Board(List.of(), Map.of(), Map.of(), Set.of());
+			return new Board(List.of(), Set.of(), Map.of(), Map.of(), Set.of());
 		}
-		Map<LocalDate, String> holidayNames = holidays.between(first, last);
-		List<LocalDate> specialDays = first.datesUntil(last.plusDays(1))
-			.filter(date -> ScheduleDays.isWeekend(date) || holidayNames.containsKey(date))
-			.toList();
-		if (specialDays.isEmpty()) {
-			return new Board(List.of(), Map.of(), Map.of(), Set.of());
-		}
+		Set<LocalDate> holidayDates = holidays.between(first, last).keySet();
+		List<LocalDate> dates = first.datesUntil(last.plusDays(1)).toList();
 		Map<PersonDay, AssignmentStatus> statuses = new HashMap<>();
-		jdbc.sql("select employee_id, date, status from assignment where date in (:dates)")
-			.param("dates", specialDays)
+		jdbc.sql("select employee_id, date, status from assignment where date between :first and :last")
+			.param("first", first)
+			.param("last", last)
 			.query((row, number) -> statuses.put(
 					new PersonDay(row.getLong("employee_id"), row.getObject("date", LocalDate.class)),
 					AssignmentStatus.valueOf(row.getString("status"))))
 			.list();
 		Map<Long, String> names = new LinkedHashMap<>();
 		jdbc.sql("select distinct e.id, e.name from employee e join assignment a on a.employee_id = e.id "
-				+ "where a.date in (:dates) order by e.name, e.id")
-			.param("dates", specialDays)
+				+ "where a.date between :first and :last order by e.name, e.id")
+			.param("first", first)
+			.param("last", last)
 			.query((row, number) -> names.put(row.getLong("id"), row.getString("name")))
 			.list();
-		return new Board(specialDays, statuses, names, openSwaps.busy(today));
+		return new Board(dates, holidayDates, statuses, names, openSwaps.busy(today));
 	}
 
 	private LocalDate today() {
@@ -362,16 +359,66 @@ class SwapService {
 	}
 
 	/**
-	 * @param specialDays fins de semana e feriados, em ordem
+	 * @param dates todos os dias que podem entrar em uma troca, em ordem
+	 * @param holidays os feriados entre eles
 	 * @param names quem está na escala desses dias, em ordem alfabética
 	 * @param busy dias de cada pessoa que já estão em trocas abertas
 	 */
-	private record Board(List<LocalDate> specialDays, Map<PersonDay, AssignmentStatus> statuses,
+	private record Board(List<LocalDate> dates, Set<LocalDate> holidays, Map<PersonDay, AssignmentStatus> statuses,
 			Map<Long, String> names, Set<PersonDay> busy) {
 
-		/** Os dias que a pessoa pode oferecer: ela trabalha e eles não estão em outra troca. */
+		/**
+		 * Dois dias entram juntos em uma troca se os dois são fins de semana ou feriados, ou se os dois são dias úteis da
+		 * mesma semana. Assim, a troca de um fim de semana não tira a folga útil de ninguém, e a da folga útil não muda a
+		 * semana.
+		 */
+		static boolean pairable(LocalDate first, LocalDate second, Set<LocalDate> holidays) {
+			boolean firstSpecial = ScheduleDays.isWeekend(first) || holidays.contains(first);
+			boolean secondSpecial = ScheduleDays.isWeekend(second) || holidays.contains(second);
+			if (firstSpecial || secondSpecial) {
+				return firstSpecial && secondSpecial;
+			}
+			return first.with(DayOfWeek.MONDAY).equals(second.with(DayOfWeek.MONDAY));
+		}
+
+		/**
+		 * Os dias que a pessoa pode oferecer: ela trabalha e eles não estão em outra troca. Todo fim de semana e feriado
+		 * de trabalho entra; um dia útil, só se algum colega tiver com o que trocar na mesma semana, senão quase todos
+		 * entrariam.
+		 */
 		List<LocalDate> offers(Long employeeId) {
-			return specialDays.stream().filter(date -> is(employeeId, date, AssignmentStatus.WORK)).toList();
+			return dates.stream()
+				.filter(date -> is(employeeId, date, AssignmentStatus.WORK))
+				.filter(date -> isSpecial(date) || hasColleague(employeeId, date))
+				.toList();
+		}
+
+		private boolean hasColleague(Long employeeId, LocalDate offered) {
+			return names.keySet()
+				.stream()
+				.anyMatch(colleague -> !colleague.equals(employeeId) && is(colleague, offered, AssignmentStatus.OFF)
+						&& candidates(offered).stream().anyMatch(date -> fits(employeeId, colleague, offered, date)));
+		}
+
+		/** Os dias que podem formar par com o oferecido: os da mesma semana, para um dia útil, sem olhar o resto. */
+		private List<LocalDate> candidates(LocalDate offered) {
+			if (isSpecial(offered)) {
+				return dates;
+			}
+			LocalDate monday = offered.with(DayOfWeek.MONDAY);
+			return monday.datesUntil(monday.plusDays(5))
+				.filter(date -> !date.isBefore(dates.getFirst()) && !date.isAfter(dates.getLast()))
+				.toList();
+		}
+
+		/** O colega trabalha no dia, a pessoa folga, e o dia forma par com o oferecido. */
+		private boolean fits(Long employeeId, Long colleague, LocalDate offered, LocalDate date) {
+			return !date.equals(offered) && pairable(offered, date, holidays)
+					&& is(colleague, date, AssignmentStatus.WORK) && is(employeeId, date, AssignmentStatus.OFF);
+		}
+
+		private boolean isSpecial(LocalDate date) {
+			return ScheduleDays.isWeekend(date) || holidays.contains(date);
 		}
 
 		/** Os colegas de folga no dia oferecido e, para cada um, os dias em que ele trabalha e a pessoa folga. */
@@ -381,12 +428,11 @@ class SwapService {
 				if (colleague.equals(employeeId) || !is(colleague, offered, AssignmentStatus.OFF)) {
 					continue;
 				}
-				List<LocalDate> dates = specialDays.stream()
-					.filter(date -> !date.equals(offered) && is(colleague, date, AssignmentStatus.WORK)
-							&& is(employeeId, date, AssignmentStatus.OFF))
+				List<LocalDate> options = candidates(offered).stream()
+					.filter(date -> fits(employeeId, colleague, offered, date))
 					.toList();
-				if (!dates.isEmpty()) {
-					colleagues.put(colleague, dates);
+				if (!options.isEmpty()) {
+					colleagues.put(colleague, options);
 				}
 			}
 			return colleagues;

@@ -44,7 +44,7 @@ export type SwapState = "open" | "closed";
 type SwapPage = { swaps: Swap[]; hasMore: boolean };
 
 export type SwapOptions = {
-  /** Fins de semana e feriados que a pessoa pode oferecer. */
+  /** Dias que a pessoa pode oferecer: fins de semana e feriados, e dias úteis com troca na mesma semana. */
   dates: string[];
   /** Para o dia escolhido, os colegas de folga nele e os dias que cada um pode dar em troca. */
   colleagues: (Person & { dates: string[] })[];

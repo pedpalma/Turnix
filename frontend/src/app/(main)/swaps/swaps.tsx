@@ -111,7 +111,7 @@ function SwapList({ state, fallbackRef }: SwapListProps) {
             <p className="mt-1 text-muted-foreground">
               {isAdmin
                 ? "Os pedidos da equipe aparecem aqui."
-                : "Para trocar um dia, escolha um dos seus próximos fins de semana ou feriados de trabalho."}
+                : "Para trocar um dia, escolha um dos seus próximos dias de trabalho."}
             </p>
           )}
         </Panel>

@@ -12,7 +12,7 @@ import { useToday } from "@/lib/today";
 
 const SHOWN = 5;
 
-/** Os próximos fins de semana e feriados de trabalho, para trocar ou já em uma troca aberta. */
+/** Os próximos dias de trabalho que podem ser trocados, ou que já estão em uma troca aberta. */
 export function OwnDays() {
   const { employeeId } = useAccount();
   const today = useToday();
@@ -36,7 +36,8 @@ export function OwnDays() {
     <Panel aria-labelledby="own-days-title">
       <h2 id="own-days-title">Seus próximos dias</h2>
       <p className="mt-1 text-muted-foreground">
-        Fins de semana e feriados em que você trabalha.
+        Fins de semana e feriados em que você trabalha, e dias úteis que dá para
+        trocar por uma folga na mesma semana.
       </p>
       {!options.data || !open.data || !today ? (
         options.isError || open.isError ? (
