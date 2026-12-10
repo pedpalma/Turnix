@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 
+import { brand } from "@/brand";
 import { PasswordForm } from "@/components/password-form";
 import { ResetOnHide } from "@/components/reset-on-hide";
 import { Panel } from "@/components/ui/panel";
+import { appVersion } from "@/lib/version";
 
 import { AccountHeading } from "./account-heading";
 import { CalendarLink } from "./calendar-link";
@@ -30,6 +32,9 @@ export default function AccountPage() {
           <CalendarLink />
         </div>
       </div>
+      <p className="mt-8 text-center text-sm text-muted-foreground">
+        {brand.name} {appVersion}
+      </p>
     </>
   );
 }

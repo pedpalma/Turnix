@@ -121,6 +121,11 @@ test("o admin não tem link do calendário", async ({ page, api }) => {
   await expect(calendarPanel(page)).toHaveCount(0);
 });
 
+test("mostra a versão do sistema", async ({ page }) => {
+  await page.goto("/account");
+  await expect(page.getByText(/^\S.* v1\.2\.3$/)).toBeVisible();
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`a conta cabe na tela e é acessível no tema ${colorScheme === "light" ? "claro" : "escuro"}`, async ({
     page,
