@@ -182,6 +182,39 @@ test("pede uma troca a partir de um dos próximos dias", async ({
   );
 });
 
+test("troca a folga de um dia útil por outro da mesma semana", async ({
+  page,
+  api,
+}) => {
+  api.swapOptions = {
+    dates: ["2026-12-23"],
+    colleagues: { "2026-12-23": [{ ...bia, dates: ["2026-12-22"] }] },
+  };
+  await page.goto("/swaps");
+  await expect(ownDays(page)).toContainText(
+    "dias úteis que dá para trocar por uma folga na mesma semana",
+  );
+  await ownDays(page)
+    .getByRole("button", { name: "Trocar qua, 23 dez" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Pedir troca" });
+  await expect(
+    dialog
+      .getByRole("group", { name: "E trabalha em" })
+      .getByRole("radio", { name: "Ter, 22 dez" }),
+  ).toBeChecked();
+  await dialog.getByRole("button", { name: "Pedir troca" }).click();
+  await expect(page.getByText("Troca pedida.")).toBeVisible();
+  expect(api.writes.at(-1)).toEqual({
+    path: "/swaps",
+    body: {
+      colleagueId: 3,
+      requesterDate: "2026-12-23",
+      colleagueDate: "2026-12-22",
+    },
+  });
+});
+
 test("sem colega de folga no dia, não deixa pedir", async ({ page, api }) => {
   await page.goto("/swaps");
   await button(page, "Pedir troca").click();

@@ -88,8 +88,8 @@ function RequestForm({ initialDate, onRequested }: RequestFormProps) {
   if (dates.length === 0) {
     return (
       <Notice>
-        Você não trabalha em nenhum fim de semana ou feriado que possa ser
-        trocado nos meses publicados.
+        Você não trabalha em nenhum dia que possa ser trocado nos meses
+        publicados.
       </Notice>
     );
   }
