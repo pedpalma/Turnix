@@ -1,5 +1,6 @@
 package noc.schedule.schedule;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Collection;
@@ -30,11 +31,17 @@ class MonthReader {
 
 	/** Quem aparece na escala entre duas datas, em ordem alfabética. */
 	List<Person> people(LocalDate first, LocalDate last) {
-		return jdbc.sql("select e.id as employee_id, e.name from employee e where exists (select 1 from assignment a "
-				+ "where a.employee_id = e.id and a.date between :first and :last) order by lower(e.name), e.id")
+		return jdbc
+			.sql("select e.id, e.name, case when (select fixed_days_off from schedule_rules) then e.fixed_day_off end "
+					+ "as fixed_day_off from employee e where exists (select 1 from assignment a "
+					+ "where a.employee_id = e.id and a.date between :first and :last) order by lower(e.name), e.id")
 			.param("first", first)
 			.param("last", last)
-			.query(Person.class)
+			.query((row, number) -> {
+				Integer fixedDayOff = row.getObject("fixed_day_off", Integer.class);
+				return new Person(row.getLong("id"), row.getString("name"),
+						fixedDayOff == null ? null : DayOfWeek.of(fixedDayOff));
+			})
 			.list();
 	}
 
@@ -82,7 +89,8 @@ class MonthReader {
 			.list();
 	}
 
-	record Person(Long employeeId, String name) {
+	/** @param fixedDayOff dia útil de folga fixa; nulo se a pessoa não tem ou se a folga fixa está desligada */
+	record Person(Long employeeId, String name, DayOfWeek fixedDayOff) {
 	}
 
 	/**

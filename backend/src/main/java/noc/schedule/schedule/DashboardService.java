@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Month;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +70,13 @@ class DashboardService {
 		List<Day> published = ahead.stream()
 			.filter(day -> lastPublished.filter(lastDay -> !day.date().isAfter(lastDay)).isPresent())
 			.toList();
-		return new DashboardResponse(today, last.isBefore(today) ? List.of() : reader.people(today, last),
+		// A semana de hoje é julgada inteira. Os meses são publicados em ordem, então os dias dela que já passaram
+		// também estão publicados.
+		List<Day> publishedWeeks = !admin || published.isEmpty() ? List.of()
+				: reader.days(today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
+						published.getLast().date());
+		List<Person> people = last.isBefore(today) ? List.of() : reader.people(today, last);
+		return new DashboardResponse(today, people,
 				ahead.stream().filter(day -> day.date().isBefore(today.plusDays(WEEK))).toList(),
 				onCallNow(ahead, today), nextSpecial(ahead, admin ? null : own),
 				own == null ? null : nextOff(ahead, own),
@@ -79,7 +86,7 @@ class DashboardService {
 							.map(Day::date)
 							.findFirst()
 							.orElse(null),
-				upcoming, admin ? warnings(published) : List.of());
+				upcoming, admin ? warnings(today, people, published, publishedWeeks) : List.of());
 	}
 
 	private Optional<LocalDate> lastPublishedDay() {
@@ -136,8 +143,10 @@ class DashboardService {
 			.orElse(null);
 	}
 
-	/** Dias seguidos sem ninguém trabalhando, e plantonistas de férias ou ausentes. */
-	private static List<Warning> warnings(List<Day> published) {
+	/** Dias seguidos sem ninguém trabalhando, plantonistas de férias ou ausentes e semanas sem a folga fixa. */
+	/** @param publishedWeeks os publicados desde a segunda-feira desta semana */
+	private static List<Warning> warnings(LocalDate today, List<Person> people, List<Day> published,
+			List<Day> publishedWeeks) {
 		List<Warning> nobody = new ArrayList<>();
 		List<Warning> onCall = new ArrayList<>();
 		for (Day day : published) {
@@ -152,6 +161,12 @@ class DashboardService {
 		}
 		List<Warning> all = new ArrayList<>(nobody);
 		all.addAll(onCall);
+		WeekdaysOff.missing(people, publishedWeeks)
+			.stream()
+			// No fim de semana, a semana útil já acabou.
+			.filter(week -> !week.friday().isBefore(today))
+			.forEach(week -> all.add(new Warning(WarningKind.NO_WEEKDAY_OFF, week.monday(), week.friday(),
+					week.employeeId(), null)));
 		all.sort((a, b) -> a.firstDate().compareTo(b.firstDate()));
 		return all;
 	}
@@ -213,7 +228,8 @@ class DashboardService {
 	/**
 	 * Dias seguidos com o mesmo problema.
 	 *
-	 * @param employeeId e status, só nos de plantão
+	 * @param employeeId nos de plantão e de folga fixa
+	 * @param status só nos de plantão
 	 */
 	record Warning(WarningKind kind, LocalDate firstDate, LocalDate lastDate, Long employeeId,
 			AssignmentStatus status) {
@@ -224,7 +240,10 @@ class DashboardService {
 		NOBODY_WORKING,
 
 		/** Plantonista de férias ou ausente. */
-		ON_CALL_AWAY
+		ON_CALL_AWAY,
+
+		/** Pessoa com folga fixa que trabalha em todos os dias úteis da semana, de segunda a sexta. */
+		NO_WEEKDAY_OFF
 
 	}
 

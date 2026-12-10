@@ -45,7 +45,7 @@ public class BackupService {
 	 * flyway_schema_history: uma tabela nova precisa entrar aqui, ou o teste do backup falha.
 	 */
 	static final List<String> TABLES = List.of("employee", "account", "holiday", "on_call_turn", "schedule_month",
-			"schedule_day", "assignment", "swap_request", "change_log", "change_log_item");
+			"schedule_day", "assignment", "swap_request", "change_log", "change_log_item", "schedule_rules");
 
 	static final int MAX_SIZE = 8 * 1024 * 1024;
 

@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 
 @Entity
@@ -18,6 +19,9 @@ public class Employee {
 	private LocalDate startDate;
 
 	private LocalDate endDate;
+
+	/** De 1 (segunda) a 5 (sexta). */
+	private Short fixedDayOff;
 
 	protected Employee() {
 	}
@@ -38,6 +42,15 @@ public class Employee {
 
 	void comeBack() {
 		this.endDate = null;
+	}
+
+	void changeFixedDayOff(DayOfWeek day) {
+		this.fixedDayOff = day == null ? null : (short) day.getValue();
+	}
+
+	/** Dia útil de folga fixa, que só vale com a folga fixa ligada; nulo se a pessoa não tem. */
+	public DayOfWeek getFixedDayOff() {
+		return fixedDayOff == null ? null : DayOfWeek.of(fixedDayOff);
 	}
 
 	public Long getId() {

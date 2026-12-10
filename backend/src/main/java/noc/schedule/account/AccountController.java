@@ -3,6 +3,7 @@ package noc.schedule.account;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.DayOfWeek;
 import java.util.List;
 import noc.schedule.account.AccountService.AccountAccess;
 import noc.schedule.auth.CurrentAccount;
@@ -40,14 +41,18 @@ class AccountController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	AccountAccess create(@AuthenticationPrincipal CurrentAccount current, @RequestBody CreateRequest body) {
-		return accountService.create(current, body.role(), body.username(), body.name(), body.provisionalPassword());
+		return accountService.create(current, body.role(), body.username(), body.name(), body.fixedDayOff(),
+				body.provisionalPassword());
 	}
 
-	@Operation(summary = "Muda o usuário e o nome na escala")
+	@Operation(summary = "Muda o usuário, o nome na escala e a folga fixa",
+			description = "Substitui os três valores: mande sempre a folga fixa de um funcionário, ou ela é "
+					+ "apagada. Com a folga fixa ligada, um dia novo muda os rascunhos a partir de hoje. Os meses "
+					+ "publicados não mudam.")
 	@PutMapping("/{id}")
 	AccountResponse update(@AuthenticationPrincipal CurrentAccount current, @PathVariable Long id,
 			@RequestBody UpdateRequest body) {
-		return accountService.update(current, id, body.username(), body.name());
+		return accountService.update(current, id, body.username(), body.name(), body.fixedDayOff());
 	}
 
 	@Operation(summary = "Cria outra senha provisória e encerra as sessões da conta",
@@ -71,11 +76,20 @@ class AccountController {
 		return accountService.reactivate(current, id);
 	}
 
+	/** @param fixedDayOff dia útil de folga fixa, só para funcionário; nulo para nenhum */
 	record CreateRequest(@Schema(implementation = Role.class) String role, String username, String name,
-			String provisionalPassword) {
+			@Schema(implementation = DayOfWeek.class) String fixedDayOff, String provisionalPassword) {
 	}
 
-	record UpdateRequest(String username, String name) {
+	/**
+	 * Substitui os três valores da conta.
+	 *
+	 * @param fixedDayOff dia útil de folga fixa, só para funcionário; nulo ou ausente para nenhum, o que apaga o
+	 * dia que havia
+	 */
+	record UpdateRequest(String username, String name,
+			@Schema(implementation = DayOfWeek.class, nullable = true,
+					description = "Nulo ou ausente para nenhum: apaga o dia que havia.") String fixedDayOff) {
 	}
 
 	record ResetPasswordRequest(String provisionalPassword) {

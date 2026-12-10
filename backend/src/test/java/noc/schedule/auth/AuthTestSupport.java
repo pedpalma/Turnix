@@ -63,6 +63,7 @@ abstract class AuthTestSupport {
 	@BeforeEach
 	void resetState() {
 		jdbc.execute("truncate session, account, employee, holiday, schedule_month restart identity cascade");
+		jdbc.update("update schedule_rules set fixed_days_off = false");
 		clock.reset();
 		limiter.clear();
 	}
