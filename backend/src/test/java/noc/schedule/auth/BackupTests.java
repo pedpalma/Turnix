@@ -99,6 +99,8 @@ class BackupTests extends AuthTestSupport {
 
 		// Tudo isto se perde na restauração.
 		clock.set(Instant.parse("2026-12-18T15:00:00Z"));
+		// A sessão termina depois de uma hora sem uso.
+		admin = sessionOf("admin");
 		Cookie employee = sessionOf("ana.lima");
 		changePassword(employee, PASSWORD, "another-password").andExpect(status().isNoContent());
 		createEmployee("caio.reis", "Caio");
@@ -159,6 +161,8 @@ class BackupTests extends AuthTestSupport {
 			files.forEach(file -> file.toFile().delete());
 		}
 		clock.set(Instant.parse("2026-12-18T15:00:00Z"));
+		// A sessão termina depois de uma hora sem uso.
+		admin = sessionOf("admin");
 		restore(backup, PASSWORD).andExpect(status().isNoContent());
 
 		List<Path> copies;

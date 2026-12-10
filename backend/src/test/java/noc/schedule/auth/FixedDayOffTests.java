@@ -226,6 +226,8 @@ class FixedDayOffTests extends AuthTestSupport {
 		setRule(true);
 		// Sábado.
 		clock.set(Instant.parse("2026-12-19T15:00:00Z"));
+		// A sessão termina depois de uma hora sem uso.
+		admin = sessionOf("admin");
 		dashboard().andExpect(jsonPath("$.warnings[?(@.kind == 'NO_WEEKDAY_OFF')].firstDate")
 			.value(contains("2026-12-21")));
 	}

@@ -17,6 +17,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /** Identifica a conta pelo cookie da sessão. Sem sessão válida, o pedido segue como visitante. */
 class SessionAuthenticationFilter extends OncePerRequestFilter {
 
+	/** Marca os pedidos que o site faz sozinho, sem alguém usando: eles não renovam o prazo da sessão. */
+	static final String BACKGROUND_HEADER = "X-Background-Request";
+
 	private final SessionService sessionService;
 
 	private final SessionCookie sessionCookie;
@@ -29,7 +32,8 @@ class SessionAuthenticationFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		sessionCookie.read(request).ifPresent(token -> sessionService.authenticate(token).ifPresent(session -> {
+		boolean activity = !"true".equals(request.getHeader(BACKGROUND_HEADER));
+		sessionCookie.read(request).ifPresent(token -> sessionService.authenticate(token, activity).ifPresent(session -> {
 			if (session.extended()) {
 				response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie.create(token));
 			}

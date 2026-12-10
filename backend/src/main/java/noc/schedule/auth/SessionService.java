@@ -17,10 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class SessionService {
 
-	static final Duration IDLE_LIMIT = Duration.ofDays(30);
+	static final Duration IDLE_LIMIT = Duration.ofHours(1);
 
 	/** Evita uma escrita no banco a cada pedido. */
-	private static final Duration EXTEND_INTERVAL = Duration.ofHours(1);
+	private static final Duration EXTEND_INTERVAL = Duration.ofMinutes(1);
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -54,11 +54,15 @@ class SessionService {
 			});
 	}
 
+	/**
+	 * @param activity se o pedido veio de alguém usando o site; os automáticos, como a consulta periódica do sininho,
+	 * não renovam o prazo, e a sessão termina depois de uma hora sem uso mesmo com o site aberto
+	 */
 	@Transactional
-	public Optional<ActiveSession> authenticate(String token) {
+	public Optional<ActiveSession> authenticate(String token, boolean activity) {
 		Instant now = clock.instant();
 		return sessions.findValid(hash(token), now).map(session -> {
-			boolean extended = !session.getLastUsedAt().plus(EXTEND_INTERVAL).isAfter(now);
+			boolean extended = activity && !session.getLastUsedAt().plus(EXTEND_INTERVAL).isAfter(now);
 			if (extended) {
 				sessions.extend(session.getId(), now, now.plus(IDLE_LIMIT));
 			}

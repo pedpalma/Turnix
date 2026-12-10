@@ -267,6 +267,8 @@ class AccountManagementTests extends AuthTestSupport {
 			.andExpect(jsonPath("$.code").value("ACCOUNT_INACTIVE"));
 
 		clock.advance(Duration.ofDays(2));
+		// A sessão termina depois de uma hora sem uso.
+		admin = sessionOf("admin");
 		act(id, "deactivate", "").andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Ana"));
 		assertThat(endDate()).isEqualTo(lastDay);
 

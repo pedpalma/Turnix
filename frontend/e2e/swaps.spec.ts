@@ -307,6 +307,22 @@ test("sem trocas, diz como pedir uma", async ({ page, api }) => {
   );
 });
 
+test("uma troca que sai da lista não esconde outra na página seguinte", async ({
+  page,
+  api,
+}) => {
+  api.swaps = Array.from({ length: 25 }, (_, index) =>
+    swap({ id: index + 10, requesterDate: `2027-01-${10 + (index % 18)}` }),
+  );
+  await page.goto("/swaps");
+  await expect(page.getByRole("article")).toHaveCount(20);
+  // A primeira troca deixa de estar aberta antes de pedir a página seguinte.
+  api.swaps[0].status = "CANCELLED";
+  await button(page, "Mostrar mais").click();
+  await expect(page.getByRole("article")).toHaveCount(25);
+  expect(api.swapQueries).toEqual(["?state=open", "?state=open&after=29"]);
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`cabe na tela e é acessível no tema ${colorScheme}`, async ({
     page,

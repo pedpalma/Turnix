@@ -42,7 +42,8 @@ export type Swap = {
 
 export type SwapState = "open" | "closed";
 
-type SwapPage = { swaps: Swap[]; hasMore: boolean };
+/** @param next onde a página seguinte começa; nulo na última */
+type SwapPage = { swaps: Swap[]; hasMore: boolean; next: string | null };
 
 export type SwapOptions = {
   /** Dias que a pessoa pode oferecer: fins de semana e feriados, e dias úteis com troca na mesma semana. */
@@ -59,12 +60,15 @@ export function useSwaps(state: SwapState) {
   return useInfiniteQuery({
     queryKey: [...swapsKey, state],
     queryFn: ({ pageParam, signal }) =>
-      api<SwapPage>(`/swaps?state=${state}&page=${pageParam}`, { signal }),
-    initialPageParam: 1,
-    getNextPageParam: ({ hasMore }, _pages, page) =>
-      hasMore ? page + 1 : undefined,
+      api<SwapPage>(
+        `/swaps?state=${state}${pageParam ? `&after=${encodeURIComponent(pageParam)}` : ""}`,
+        { signal },
+      ),
+    initialPageParam: null as string | null,
+    // Cada página começa depois da última troca da anterior: uma troca que sai da lista não esconde outra.
+    getNextPageParam: ({ next }) => next ?? undefined,
     select: ({ pages }) => ({
-      // Uma troca concluída entre duas páginas empurra as outras, e a última da anterior vem de novo.
+      // Proteção: uma troca nunca deveria vir em duas páginas.
       swaps: [
         ...new Map(
           pages.flatMap(({ swaps }) =>

@@ -1,3 +1,5 @@
+import { isRecentlyActive } from "@/lib/activity";
+
 type Problem = {
   code: string;
   detail: string;
@@ -72,16 +74,20 @@ async function request(
   { method = "GET", body, signal }: RequestOptions,
 ): Promise<Response> {
   const isForm = body instanceof FormData;
+  const headers: Record<string, string> = {};
+  if (body !== undefined && !isForm) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (!isRecentlyActive()) {
+    headers["X-Background-Request"] = "true";
+  }
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
       signal,
       cache: "no-store",
-      headers:
-        body === undefined || isForm
-          ? undefined
-          : { "Content-Type": "application/json" },
+      headers,
       body:
         body === undefined || isForm
           ? (body as FormData | undefined)

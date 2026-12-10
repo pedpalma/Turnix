@@ -28,7 +28,7 @@ class LoginTests extends AuthTestSupport {
 			.andExpect(jsonPath("$.role").value("EMPLOYEE"))
 			.andExpect(jsonPath("$.mustChangePassword").value(false))
 			.andExpect(header().string("Set-Cookie", allOf(containsString("HttpOnly"), containsString("Secure"),
-					containsString("SameSite=Lax"), containsString("Path=/api"), containsString("Max-Age=2592000"))));
+					containsString("SameSite=Lax"), containsString("Path=/api"), containsString("Max-Age=3600"))));
 	}
 
 	@Test
