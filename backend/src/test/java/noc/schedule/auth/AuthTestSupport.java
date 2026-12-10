@@ -74,6 +74,12 @@ abstract class AuthTestSupport {
 		return accounts.save(account);
 	}
 
+	Account createHr(String username) {
+		Account account = Account.hr(username, passwordEncoder.encode("provisional"));
+		account.changePassword(passwordEncoder.encode(PASSWORD));
+		return accounts.save(account);
+	}
+
 	Account createEmployee(String username, String name) {
 		Account account = newEmployee(username, name);
 		account.changePassword(passwordEncoder.encode(PASSWORD));

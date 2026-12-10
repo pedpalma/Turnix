@@ -48,6 +48,10 @@ public class Account {
 		return new Account(username, provisionalPasswordHash, Role.ADMIN, null);
 	}
 
+	public static Account hr(String username, String provisionalPasswordHash) {
+		return new Account(username, provisionalPasswordHash, Role.HR, null);
+	}
+
 	public static Account employee(String username, String provisionalPasswordHash, Employee employee) {
 		return new Account(username, provisionalPasswordHash, Role.EMPLOYEE, employee);
 	}

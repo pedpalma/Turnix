@@ -108,6 +108,9 @@ class AccountService {
 		if (role == Role.ADMIN) {
 			account = Account.admin(username, hash);
 		}
+		else if (role == Role.HR) {
+			account = Account.hr(username, hash);
+		}
 		else {
 			Employee employee = new Employee(name, LocalDate.now(clock));
 			employee.changeFixedDayOff(fixedDayOff);
@@ -137,8 +140,8 @@ class AccountService {
 		String name = DisplayNames.normalize(rawName);
 
 		Map<String, String> errors = new LinkedHashMap<>();
-		checkName(account.getRole(), name, account.getRole() == Role.ADMIN ? NO_ID : account.getEmployee().getId(),
-				errors);
+		checkName(account.getRole(), name,
+				account.getRole() != Role.EMPLOYEE ? NO_ID : account.getEmployee().getId(), errors);
 		DayOfWeek fixedDayOff = fixedDayOff(account.getRole(), rawFixedDayOff, errors);
 		checkUsername(username, id, errors);
 		failIfAny(errors);
@@ -269,9 +272,9 @@ class AccountService {
 	}
 
 	private void checkName(Role role, String name, long ownEmployeeId, Map<String, String> errors) {
-		if (role == Role.ADMIN) {
+		if (role != Role.EMPLOYEE) {
 			if (!name.isEmpty()) {
-				errors.put("name", "A conta de admin não aparece na escala e não tem nome.");
+				errors.put("name", "Esta conta não aparece na escala e não tem nome.");
 			}
 		}
 		else if (DisplayNames.problemWith(name) != null) {
@@ -289,8 +292,8 @@ class AccountService {
 		if (rawDay == null || rawDay.isBlank()) {
 			return null;
 		}
-		if (role == Role.ADMIN) {
-			errors.put("fixedDayOff", "A conta de admin não aparece na escala e não tem folga fixa.");
+		if (role != Role.EMPLOYEE) {
+			errors.put("fixedDayOff", "Esta conta não aparece na escala e não tem folga fixa.");
 			return null;
 		}
 		DayOfWeek day = Arrays.stream(DayOfWeek.values())

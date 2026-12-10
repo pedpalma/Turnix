@@ -12,7 +12,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import noc.schedule.account.Role;
 import noc.schedule.auth.CurrentAccount;
 import noc.schedule.holiday.HolidayCalendar;
 import noc.schedule.schedule.MonthReader.Assignment;
@@ -52,9 +51,10 @@ class DashboardService {
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public DashboardResponse show(CurrentAccount current) {
 		LocalDate today = LocalDate.now(clock);
-		boolean admin = current.role() == Role.ADMIN;
+		// O RH vê o mesmo que o admin.
+		boolean everything = current.role().seesEverything();
 		Optional<LocalDate> lastPublished = lastPublishedDay();
-		LocalDate last = (admin ? days.lastDay() : lastPublished).filter(day -> !day.isBefore(today))
+		LocalDate last = (everything ? days.lastDay() : lastPublished).filter(day -> !day.isBefore(today))
 			.orElse(today.minusDays(1));
 		List<Day> ahead = last.isBefore(today) ? List.of() : reader.days(today, last);
 		Map<LocalDate, Day> byDate = ahead.stream().collect(Collectors.toMap(Day::date, Function.identity()));
@@ -72,13 +72,13 @@ class DashboardService {
 			.toList();
 		// A semana de hoje é julgada inteira. Os meses são publicados em ordem, então os dias dela que já passaram
 		// também estão publicados.
-		List<Day> publishedWeeks = !admin || published.isEmpty() ? List.of()
+		List<Day> publishedWeeks = !everything || published.isEmpty() ? List.of()
 				: reader.days(today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
 						published.getLast().date());
 		List<Person> people = last.isBefore(today) ? List.of() : reader.people(today, last);
 		return new DashboardResponse(today, people,
 				ahead.stream().filter(day -> day.date().isBefore(today.plusDays(WEEK))).toList(),
-				onCallNow(ahead, today), nextSpecial(ahead, admin ? null : own),
+				onCallNow(ahead, today), nextSpecial(ahead, everything ? null : own),
 				own == null ? null : nextOff(ahead, own),
 				own == null ? null
 						: ahead.stream()
@@ -86,7 +86,7 @@ class DashboardService {
 							.map(Day::date)
 							.findFirst()
 							.orElse(null),
-				upcoming, admin ? warnings(today, people, published, publishedWeeks) : List.of());
+				upcoming, everything ? warnings(today, people, published, publishedWeeks) : List.of());
 	}
 
 	private Optional<LocalDate> lastPublishedDay() {
@@ -202,12 +202,12 @@ class DashboardService {
 	 * @param people quem aparece nos dias a partir de hoje, em ordem alfabética
 	 * @param days hoje e os seis dias seguintes, só os que já existem para quem consulta
 	 * @param onCall nulo se hoje não tem ninguém de plantão ou ainda não existe
-	 * @param nextSpecialDays para admin, o próximo fim de semana ou feriado; para funcionário, o próximo em que ele
+	 * @param nextSpecialDays para admin e RH, o próximo fim de semana ou feriado; para funcionário, o próximo em que ele
 	 * trabalha. Vazio se não houver
-	 * @param nextOff próximo dia em que o funcionário não trabalha; nulo para admin
+	 * @param nextOff próximo dia em que o funcionário não trabalha; nulo para admin e RH
 	 * @param ownOnCallFrom primeiro dia de plantão do funcionário, a partir de hoje; nulo se não houver
 	 * @param holidays os próximos, com o dia da escala, se ele já existe para quem consulta
-	 * @param warnings só para admin, dos meses publicados, em ordem de data
+	 * @param warnings só para admin e RH, dos meses publicados, em ordem de data
 	 */
 	record DashboardResponse(LocalDate today, List<Person> people, List<Day> days, OnCallNow onCall,
 			List<Day> nextSpecialDays, NextOff nextOff, LocalDate ownOnCallFrom, List<UpcomingHoliday> holidays,
