@@ -8,7 +8,13 @@ import { useAccount } from "@/components/session-gate";
 import { Button } from "@/components/ui/button";
 import { formatDay, formatMonthName, formatWeekday } from "@/lib/dates";
 import type { Day, MonthDetails } from "@/lib/months";
-import { joinNames, nameFinder, statusLabels } from "@/lib/schedule";
+import {
+  joinNames,
+  nameFinder,
+  statusLabels,
+  weekdayIndex,
+} from "@/lib/schedule";
+import { weekdays } from "@/lib/schedule-rules";
 import { useSwapOptions } from "@/lib/swaps";
 
 import { EditDay } from "./edit-day";
@@ -26,6 +32,19 @@ export function DayDetails({ month, day, today }: DayDetailsProps) {
   const { date, holiday, onCallEmployeeId, note, assignments } = day;
   const working = assignments.filter(({ status }) => status === "WORK");
   const away = assignments.filter(({ status }) => status !== "WORK");
+  // Feriado não conta como folga fixa, mesmo no dia dela. O dia fixo é o de agora: não diz o motivo das folgas passadas.
+  const isFixedDayOff = (employeeId: number) => {
+    const fixedDayOff = month.people.find(
+      (person) => person.employeeId === employeeId,
+    )?.fixedDayOff;
+    return (
+      date >= today &&
+      holiday === null &&
+      fixedDayOff !== undefined &&
+      fixedDayOff !== null &&
+      weekdayIndex(date) === weekdays.indexOf(fixedDayOff)
+    );
+  };
 
   return (
     <section
@@ -98,9 +117,11 @@ export function DayDetails({ month, day, today }: DayDetailsProps) {
           <p className="wrap-anywhere">
             {joinNames(
               away.map(({ employeeId, status }) =>
-                status === "OFF"
-                  ? nameOf(employeeId)
-                  : `${nameOf(employeeId)} (${statusLabels[status]})`,
+                status !== "OFF"
+                  ? `${nameOf(employeeId)} (${statusLabels[status]})`
+                  : isFixedDayOff(employeeId)
+                    ? `${nameOf(employeeId)} (folga fixa)`
+                    : nameOf(employeeId),
               ),
             )}
           </p>

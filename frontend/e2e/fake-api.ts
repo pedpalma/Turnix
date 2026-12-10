@@ -10,7 +10,22 @@ export type Account = {
   mustChangePassword: boolean;
 };
 
-export type ManagedAccount = Omit<Account, "employeeId"> & { active: boolean };
+export type Weekday =
+  "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY";
+
+const weekdays: Weekday[] = [
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+];
+
+export type ManagedAccount = Omit<Account, "employeeId"> & {
+  active: boolean;
+  /** Nulo se faltar. */
+  fixedDayOff?: Weekday | null;
+};
 
 export const ana: Account = {
   id: 2,
@@ -113,9 +128,11 @@ export class FakeApi {
   /** Segura as respostas às escritas até a promessa terminar. */
   writeDelay: Promise<void> | null = null;
   managed: ManagedAccount[] = [
-    { ...admin, active: true },
-    { ...ana, active: true },
+    { ...admin, active: true, fixedDayOff: null },
+    { ...ana, active: true, fixedDayOff: null },
   ];
+  /** Se a folga fixa está ligada. */
+  fixedDaysOff = false;
   /** Contas de funcionário no plantão, a começar por quem fica na próxima semana. */
   onCall: number[] = [];
   /** Segunda-feira em que as mudanças do plantão passam a valer. */
@@ -242,7 +259,7 @@ export class FakeApi {
     ) {
       await this.showMonths(route, this.account, path);
     } else if (
-      /^\/(accounts|on-call|holidays|months|days|assignments|backups)/.test(
+      /^\/(accounts|on-call|holidays|months|days|assignments|backups|schedule-rules)/.test(
         path,
       )
     ) {
@@ -396,6 +413,11 @@ export class FakeApi {
       await this.manageHolidays(route, path, body);
     } else if (path.startsWith("/backups")) {
       await this.manageBackups(route, path);
+    } else if (path === "/schedule-rules") {
+      if (route.request().method() === "PUT") {
+        this.fixedDaysOff = Boolean(body.fixedDaysOff);
+      }
+      await route.fulfill({ json: { fixedDaysOff: this.fixedDaysOff } });
     } else {
       await this.manageAccounts(route, current, path, body);
     }
@@ -512,7 +534,7 @@ export class FakeApi {
       const monday = new Date(date);
       monday.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
       const holiday = this.holidays.find((item) => item.date === iso)?.name;
-      const standard = holiday || date.getUTCDay() % 6 === 0 ? "OFF" : "WORK";
+      const weekday = weekdays[(date.getUTCDay() + 6) % 7];
       days.push({
         date: iso,
         holiday: holiday ?? null,
@@ -523,11 +545,15 @@ export class FakeApi {
         note: this.notes[iso] ?? null,
         version: this.versions[iso] ?? 0,
         assignments: team
-          .map(({ id }) => {
+          .map(({ id, fixedDayOff }) => {
             const status = this.assignments[iso]?.[id];
+            const isOff =
+              holiday ||
+              weekday === undefined ||
+              (this.fixedDaysOff && fixedDayOff === weekday);
             return {
               employeeId: id,
-              status: status === undefined ? standard : status,
+              status: status === undefined ? (isOff ? "OFF" : "WORK") : status,
             };
           })
           .filter(({ status }) => status !== null),
@@ -537,7 +563,11 @@ export class FakeApi {
     await route.fulfill({
       json: {
         ...month,
-        people: team.map(({ id, name }) => ({ employeeId: id, name })),
+        people: team.map(({ id, name, fixedDayOff }) => ({
+          employeeId: id,
+          name,
+          fixedDayOff: (this.fixedDaysOff && fixedDayOff) || null,
+        })),
         days,
       },
     });
@@ -727,7 +757,12 @@ export class FakeApi {
       const sorted = [...this.managed].sort(
         (a, b) => Number(b.active) - Number(a.active) || a.id - b.id,
       );
-      await route.fulfill({ json: sorted });
+      await route.fulfill({
+        json: sorted.map((item) => ({
+          ...item,
+          fixedDayOff: item.fixedDayOff ?? null,
+        })),
+      });
       return;
     }
 
@@ -737,6 +772,7 @@ export class FakeApi {
       return;
     }
     const { username = "", name = null, provisionalPassword } = body;
+    const fixedDayOff = (body.fixedDayOff ?? null) as Weekday | null;
     if (!action) {
       const errors: Record<string, string> = {};
       if ((account?.role ?? body.role) === "EMPLOYEE" && !name) {
@@ -775,6 +811,7 @@ export class FakeApi {
         role: body.role as Account["role"],
         active: true,
         mustChangePassword: true,
+        fixedDayOff,
       };
       this.managed.push(created);
       await route.fulfill({
@@ -818,7 +855,7 @@ export class FakeApi {
         if (account.id === current.id) {
           current.username = username;
         }
-        Object.assign(account, { username, name });
+        Object.assign(account, { username, name, fixedDayOff });
       }
       await route.fulfill({ json: account });
     }

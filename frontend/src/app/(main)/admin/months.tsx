@@ -58,7 +58,8 @@ function MonthsEditor({ months, creatable, headingRef }: MonthsEditorProps) {
     <div {...focusFallback}>
       <p className="text-muted-foreground">
         Um mês novo já vem com trabalho de segunda a sexta, folga nos fins de
-        semana e feriados, e o plantão. A equipe só o vê depois da publicação.
+        semana e feriados, a folga fixa, se estiver ligada, e o plantão. A
+        equipe só o vê depois da publicação.
       </p>
       <FormError error={create.error} />
       {months.length === 0 ? (

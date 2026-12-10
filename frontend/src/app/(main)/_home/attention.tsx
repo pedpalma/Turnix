@@ -14,10 +14,16 @@ import { capitalize } from "@/lib/texts";
 export function Attention({ dashboard }: { dashboard: Dashboard }) {
   const { today, warnings } = dashboard;
   const nameOf = nameFinder(dashboard, null);
-  const titleOf = ({ kind, employeeId, status }: Warning) =>
-    kind === "NOBODY_WORKING"
-      ? "Ninguém trabalha"
-      : `${nameOf(employeeId!)} de plantão ${status === "VACATION" ? "nas férias" : "durante a ausência"}`;
+  const titleOf = ({ kind, employeeId, status }: Warning) => {
+    switch (kind) {
+      case "NOBODY_WORKING":
+        return "Ninguém trabalha";
+      case "ON_CALL_AWAY":
+        return `${nameOf(employeeId!)} de plantão ${status === "VACATION" ? "nas férias" : "durante a ausência"}`;
+      case "NO_WEEKDAY_OFF":
+        return `${nameOf(employeeId!)} sem folga no meio da semana`;
+    }
+  };
 
   return (
     <Panel aria-labelledby="attention-title">
@@ -38,7 +44,7 @@ export function Attention({ dashboard }: { dashboard: Dashboard }) {
         <ul className="mt-2 divide-y">
           {warnings.map((warning) => (
             <li
-              key={`${warning.kind}-${warning.firstDate}`}
+              key={`${warning.kind}-${warning.firstDate}-${warning.employeeId}`}
               className="flex items-center justify-between gap-3 py-3"
             >
               <div className="grid min-w-0">

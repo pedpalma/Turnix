@@ -68,9 +68,12 @@ test.describe("acesso à tela", () => {
     await expect(heading(page, "Olá, admin")).toBeVisible();
     api.available = false;
     await page.getByRole("link", { name: "Gerência" }).click();
+    // A página anterior continua montada, escondida, e pode ter o próprio erro.
     await expect(
-      page.getByText("Não foi possível falar com o servidor."),
-    ).toHaveCount(4);
+      page
+        .getByText("Não foi possível falar com o servidor.")
+        .filter({ visible: true }),
+    ).toHaveCount(5);
     api.available = true;
     await button(page, "Tentar de novo").first().click();
     await expect(row(page, "ana.souza")).toBeVisible();
@@ -148,6 +151,7 @@ test.describe("criar conta", () => {
           role: "EMPLOYEE",
           username: "jose.conceicao",
           name: "José Carlos",
+          fixedDayOff: null,
           provisionalPassword: "",
         },
       },
