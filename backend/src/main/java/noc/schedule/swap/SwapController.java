@@ -33,11 +33,12 @@ class SwapController {
 
 	@Operation(summary = "Lista as trocas abertas ou as concluídas",
 			description = "O admin vê todas; o funcionário, só as dele. Cada troca traz o que a conta pode fazer com "
-					+ "ela agora. Uma troca aberta com um dia que já chegou aparece como INVALIDATED.")
+					+ "ela agora. Uma troca aberta com um dia que já chegou aparece como INVALIDATED. Para a página "
+					+ "seguinte, mande em after o next da anterior.")
 	@GetMapping
 	SwapsResponse list(@AuthenticationPrincipal CurrentAccount current,
-			@RequestParam(defaultValue = "open") String state, @RequestParam(defaultValue = "1") int page) {
-		return swapService.list(current, state, page);
+			@RequestParam(defaultValue = "open") String state, @RequestParam(required = false) String after) {
+		return swapService.list(current, state, after);
 	}
 
 	@Operation(summary = "Dias e colegas possíveis para pedir uma troca",

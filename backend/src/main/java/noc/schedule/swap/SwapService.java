@@ -12,8 +12,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import noc.schedule.account.Role;
 import noc.schedule.auth.ChangeLock;
 import noc.schedule.auth.CurrentAccount;
@@ -94,35 +96,77 @@ class SwapService {
 	 * Trocas abertas, das mais próximas às mais distantes, ou concluídas, das mais recentes às mais antigas. O admin vê
 	 * todas; o funcionário, só as dele.
 	 *
+	 * A página seguinte começa depois da última troca da anterior, e não em uma posição: uma troca que sai da lista
+	 * entre as duas não faz outra ser pulada.
+	 *
 	 * @param state open ou closed
-	 * @param page a começar por 1
+	 * @param after o next da página anterior; nulo para a primeira
 	 */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-	public SwapsResponse list(CurrentAccount current, String state, int page) {
+	public SwapsResponse list(CurrentAccount current, String state, String after) {
 		boolean open = switch (state) {
 			case "open" -> true;
 			case "closed" -> false;
 			default -> throw ApiException.invalidField("state", "Escolha entre trocas abertas e concluídas.");
 		};
-		if (page < 1) {
-			throw ApiException.invalidField("page", "As páginas começam em 1.");
-		}
+		Cursor cursor = Cursor.parse(after, open);
+		// A ordem de cada lista e a posição de cada troca nela.
+		String key = open ? "least(s.requester_date, s.colleague_date)"
+				: "coalesce(s.decided_at, s.answered_at, s.created_at)";
 		LocalDate today = today();
 		List<SwapRow> rows = jdbc.sql(SELECT + "where (cast(:employee as bigint) is null "
 				+ "or s.requester_id = cast(:employee as bigint) or s.colleague_id = cast(:employee as bigint)) and "
-				+ (open ? "" : "not ") + STILL_OPEN + " order by "
-				+ (open ? "least(s.requester_date, s.colleague_date), s.id"
-						: "coalesce(s.decided_at, s.answered_at, s.created_at) desc, s.id desc")
-				+ " limit :limit offset :offset")
+				+ (open ? "" : "not ") + STILL_OPEN
+				+ (cursor == null ? "" : " and (" + key + ", s.id) " + (open ? ">" : "<") + " (:afterKey, :afterId)")
+				+ " order by " + (open ? key + ", s.id" : key + " desc, s.id desc") + " limit :limit")
 			.param("employee", current.employeeId())
 			.param("today", today)
+			.param("afterKey", cursor == null ? null : cursor.key())
+			.param("afterId", cursor == null ? null : cursor.id())
 			.param("limit", PAGE_SIZE + 1)
-			.param("offset", (page - 1L) * PAGE_SIZE)
 			.query(ROW)
 			.list();
-		return new SwapsResponse(
-				rows.stream().limit(PAGE_SIZE).map(row -> SwapResponse.of(row, current, today)).toList(),
-				rows.size() > PAGE_SIZE);
+		List<SwapRow> shown = rows.stream().limit(PAGE_SIZE).toList();
+		String next = rows.size() > PAGE_SIZE ? Cursor.of(shown.getLast(), open) : null;
+		return new SwapsResponse(shown.stream().map(row -> SwapResponse.of(row, current, today)).toList(),
+				next != null, next);
+	}
+
+	/** Onde a página seguinte começa: o dia mais próximo da troca aberta, ou quando a concluída terminou, e o id. */
+	private record Cursor(Object key, long id) {
+
+		private static final String INVALID = "Peça a lista de novo, do começo.";
+
+		static String of(SwapRow row, boolean open) {
+			Object key = open ? Collections.min(List.of(row.requesterDate(), row.colleagueDate()))
+					: Stream.of(row.decidedAt(), row.answeredAt(), row.createdAt())
+						.filter(Objects::nonNull)
+						.findFirst()
+						.orElseThrow();
+			return key + "_" + row.id();
+		}
+
+		static Cursor parse(String value, boolean open) {
+			if (value == null || value.isEmpty()) {
+				return null;
+			}
+			int separator = value.lastIndexOf('_');
+			try {
+				String key = value.substring(0, Math.max(separator, 0));
+				long id = Long.parseLong(value.substring(separator + 1));
+				Object parsed = open ? LocalDate.parse(key) : Instant.parse(key).atOffset(ZoneOffset.UTC);
+				// Um ano que o banco não aceita daria erro na consulta.
+				int year = parsed instanceof LocalDate date ? date.getYear() : ((OffsetDateTime) parsed).getYear();
+				if (year < 1 || year > 9999) {
+					throw ApiException.invalidField("after", INVALID);
+				}
+				return new Cursor(parsed, id);
+			}
+			catch (RuntimeException ex) {
+				throw ApiException.invalidField("after", INVALID);
+			}
+		}
+
 	}
 
 	/**
@@ -471,8 +515,11 @@ class SwapService {
 	record NewSwap(Long colleagueId, LocalDate requesterDate, LocalDate colleagueDate) {
 	}
 
-	/** @param hasMore se há outra página */
-	record SwapsResponse(List<SwapResponse> swaps, boolean hasMore) {
+	/**
+	 * @param hasMore se há outra página
+	 * @param next o after da página seguinte; nulo na última
+	 */
+	record SwapsResponse(List<SwapResponse> swaps, boolean hasMore, String next) {
 	}
 
 	/**

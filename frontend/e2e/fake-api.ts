@@ -189,6 +189,8 @@ export class FakeApi {
   auditQueries: string[] = [];
   /** Trocas que a conta atual vê, já com as ações dela. */
   swaps: Swap[] = [];
+  /** O que veio depois do "?" em cada consulta de trocas. */
+  swapQueries: string[] = [];
   /** Dias que a conta pode oferecer e, por dia, os colegas e os dias deles. */
   swapOptions: {
     dates: string[];
@@ -345,12 +347,22 @@ export class FakeApi {
     }
     if (path === "/swaps" && request.method() === "GET") {
       const open = url.searchParams.get("state") !== "closed";
+      this.swapQueries.push(url.search);
+      // Na ordem da lista; a página seguinte começa depois do id da última.
+      const found = this.swaps.filter(
+        ({ status }) => status.startsWith("PENDING") === open,
+      );
+      const after = url.searchParams.get("after");
+      const start = after
+        ? found.findIndex(({ id }) => id === Number(after)) + 1
+        : 0;
+      const shown = found.slice(start, start + 20);
+      const hasMore = found.length > start + 20;
       await route.fulfill({
         json: {
-          swaps: this.swaps.filter(
-            ({ status }) => status.startsWith("PENDING") === open,
-          ),
-          hasMore: false,
+          swaps: shown,
+          hasMore,
+          next: hasMore ? String(shown.at(-1)!.id) : null,
         },
       });
       return;

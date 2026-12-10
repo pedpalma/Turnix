@@ -61,6 +61,46 @@ class SwapTests extends AuthTestSupport {
 	}
 
 	@Test
+	void aSwapLeavingTheListBetweenPagesDoesNotHideAnother() throws Exception {
+		// 25 abertas, uma por dia a partir de 20/12, e 25 concluídas, uma por hora.
+		jdbc.update("insert into swap_request (requester_id, colleague_id, requester_date, colleague_date, status, "
+				+ "created_at) select ?, ?, date '2026-12-20' + n, date '2026-12-21' + n, 'PENDING_COLLEAGUE', now() "
+				+ "from generate_series(0, 24) n", ana.getEmployee().getId(), bia.getEmployee().getId());
+		jdbc.update("insert into swap_request (requester_id, colleague_id, requester_date, colleague_date, status, "
+				+ "created_at, decided_at) select ?, ?, date '2027-03-01' + n, date '2027-03-02' + n, 'CANCELLED', "
+				+ "timestamptz '2026-12-01 10:00:00.123456Z', timestamptz '2026-12-01 10:00:00.123456Z' + n * "
+				+ "interval '1 hour' from generate_series(0, 24) n", ana.getEmployee().getId(), bia.getEmployee().getId());
+
+		String next = list("?state=open").andExpect(jsonPath("$.swaps.length()").value(20))
+			.andExpect(jsonPath("$.swaps[0].requesterDate").value("2026-12-20"))
+			.andExpect(jsonPath("$.hasMore").value(true))
+			.andReturn()
+			.getResponse()
+			.getContentAsString()
+			.replaceAll(".*\"next\":\"([^\"]+)\".*", "$1");
+		// Uma troca da primeira página sai da lista antes da segunda.
+		jdbc.update("update swap_request set status = 'CANCELLED', decided_at = now() "
+				+ "where requester_date = '2026-12-20'");
+		list("?state=open&after=" + next).andExpect(jsonPath("$.swaps.length()").value(5))
+			.andExpect(jsonPath("$.swaps[0].requesterDate").value("2027-01-09"))
+			.andExpect(jsonPath("$.hasMore").value(false))
+			.andExpect(jsonPath("$.next").doesNotExist());
+
+		String closed = list("?state=closed").andExpect(jsonPath("$.swaps.length()").value(20))
+			.andReturn()
+			.getResponse()
+			.getContentAsString()
+			.replaceAll(".*\"next\":\"([^\"]+)\".*", "$1");
+		// A troca cancelada há pouco é a mais recente e ficou na primeira página; a segunda segue de onde parou.
+		list("?state=closed&after=" + closed).andExpect(jsonPath("$.swaps.length()").value(6))
+			.andExpect(jsonPath("$.swaps[5].requesterDate").value("2027-03-01"));
+		for (String invalid : List.of("?state=open&after=invented", "?state=open&after=+999999999-12-30_1",
+				"?state=closed&after=+300000-01-01T00:00:00Z_1", "?state=closed&after=2027-01-01_1")) {
+			list(invalid).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.after").exists());
+		}
+	}
+
+	@Test
 	void eachStepBelongsToItsRole() throws Exception {
 		Cookie employee = sessionOf("ana.lima");
 		Long id = request(employee, bia, "2026-12-19", "2026-12-20");
@@ -281,9 +321,9 @@ class SwapTests extends AuthTestSupport {
 
 	@Test
 	void aSwapEndsWhenOneOfItsDaysArrives() throws Exception {
-		Cookie colleague = sessionOf("bia.reis");
 		Long id = request(sessionOf("ana.lima"), bia, "2026-12-19", "2026-12-20");
 		clock.set(Instant.parse("2026-12-19T12:00:00Z"));
+		Cookie colleague = sessionOf("bia.reis");
 
 		mockMvc.perform(get(SWAPS).cookie(colleague)).andExpect(jsonPath("$.swaps").value(empty()));
 		mockMvc.perform(get(SWAPS + "?state=closed").cookie(colleague))
@@ -393,6 +433,10 @@ class SwapTests extends AuthTestSupport {
 	private List<String> statuses(String date) {
 		return jdbc.queryForList("select a.status from assignment a join employee e on e.id = a.employee_id "
 				+ "where a.date = ?::date order by e.name", String.class, date);
+	}
+
+	private ResultActions list(String query) throws Exception {
+		return mockMvc.perform(get(SWAPS + query).cookie(admin));
 	}
 
 	private String swapStatus(Long id) {
