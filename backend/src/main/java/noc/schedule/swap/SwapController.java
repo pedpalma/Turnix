@@ -41,8 +41,9 @@ class SwapController {
 	}
 
 	@Operation(summary = "Dias e colegas possíveis para pedir uma troca",
-			description = "Sem date, traz os fins de semana e feriados que a pessoa pode oferecer. Com date, também os "
-					+ "colegas de folga nele e os dias que cada um pode dar em troca.")
+			description = "Sem date, traz os dias que a pessoa pode oferecer: fins de semana e feriados de trabalho, "
+					+ "e dias úteis com uma troca possível na mesma semana. Com date, também os colegas de folga nele e "
+					+ "os dias que cada um pode dar em troca, do mesmo tipo.")
 	@GetMapping("/options")
 	SwapOptions options(@AuthenticationPrincipal CurrentAccount current,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
